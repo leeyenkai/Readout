@@ -9,14 +9,91 @@
     {
       "layers" : [
         {
-          "image-name" : "trace.svg",
-          "name" : "Trace"
-        },
-        {
+          "fill-specializations" : [
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "srgb:1.000,1.000,1.000,1.000"
+              }
+            }
+          ],
           "image-name" : "dot.svg",
           "name" : "Live point"
+        },
+        {
+          "glass" : false,
+          "image-name" : "halo.svg",
+          "name" : "Halo",
+          "opacity" : 0.3
         }
-      ]
+      ],
+      "name" : "Live point",
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
+    },
+    {
+      "layers" : [
+        {
+          "image-name" : "trace.svg",
+          "name" : "Trace"
+        }
+      ],
+      "name" : "Trace",
+      "shadow" : {
+        "kind" : "layer-color",
+        "opacity" : 0.5
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.2
+      }
+    },
+    {
+      "layers" : [
+        {
+          "glass" : false,
+          "image-name" : "wash.svg",
+          "name" : "Wash"
+        }
+      ],
+      "name" : "Wash",
+      "shadow" : {
+        "kind" : "none",
+        "opacity" : 0.5
+      },
+      "specular" : false,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
+    },
+    {
+      "layers" : [
+        {
+          "glass" : false,
+          "image-name" : "grid.svg",
+          "name" : "Grid",
+          "opacity" : 0.1
+        }
+      ],
+      "name" : "Grid",
+      "shadow" : {
+        "kind" : "none",
+        "opacity" : 0.5
+      },
+      "specular" : false,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
     }
   ],
   "supported-platforms" : {

@@ -10,6 +10,13 @@ requirement IDs in [`docs/SPEC.md`](docs/SPEC.md).
 
 ### Changed
 
+- **The app icon has depth.** The same rising trace and live point, now built as four Liquid
+  Glass groups instead of one, so iOS lights and shadows each separately: the live point in
+  front with a soft halo, the trace with a shadow in its own colour, the faint wash the reading
+  tiles draw under their sparklines, and three faint chart rules behind. The live point now sits
+  in front of the trace rather than under its end, and in Dark it stays white — iOS had been
+  turning it the background's green, which all but vanished on black (P-4). The README icon and
+  the social preview carry the new icon.
 - The README is shorter, with the app icon and the screenshots up front; the icon and a social
   preview image for GitHub live in `docs/assets/`.
 
