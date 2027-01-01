@@ -1,6 +1,6 @@
 # Readout — Specification
 
-**Status:** Draft 6 (living document), reconciled against v0.6.0 · **Target:** v1.0 · **Last updated:** 2026-10-23
+**Status:** Draft 6 (living document), reconciled against v0.6.1 · **Target:** v1.0 · **Last updated:** 2027-01-01
 
 Source of truth for what Readout is and is not. Derived from *Readout — App Spec (Draft 1)*
 (Claude Doc, 2026-10-18). This file supersedes that doc; changes land here first.
@@ -15,9 +15,9 @@ the milestone table in [§12](#12-milestones).
 
 Readout is a free, lightweight iPhone app that turns the phone's built-in sensors into clear,
 live readings for curious everyday users. It is shared on GitHub, as source and as an
-unsigned IPA; there is no plan to publish it on the App Store. It explains what each sensor measures, compares
-readings to everyday references, and adds five instruments: a 3D view of the phone's attitude,
-spirit level, compass, sound meter and light meter.
+unsigned IPA; there is no plan to publish it on the App Store. It explains what each sensor
+measures, compares readings to everyday references, and adds five instruments: a 3D view of the
+phone's attitude, spirit level, compass, sound meter and light meter.
 
 It is a hobby project with no monetisation and no store listing: no ads, no in-app purchases,
 no account, and nothing to sign up to.
@@ -388,6 +388,7 @@ Built with Xcode 27 / Swift 6.4 against the iOS 27 SDK; deployment target iOS 26
 | **v0.4.0 — Honest estimates & polish** | Guided calibration against a reference meter (R-75); charts scaled to their data with a labelled time axis (R-25, R-43); portrait only (R-1); tiles that grow with Dynamic Type (R-52); the empty-grid state (R-22); and the defects a lifecycle pass turned up — a permission granted in-app starting nothing (R-54), the sound reading hidden on a phone that has a microphone (R-7), a blocking location check at launch, the bubble leaving its circle (R-32), and the whole location group waiting for ever in the Simulator (R-71) | Shipped — built and tested in the Simulator; **not yet verified on physical hardware** |
 | **v0.5.0 — Logging a journey, and making it yours** | What a recording is for: a running session you can watch (R-79), the route a session logged (R-76), and a limit long enough for the journey (R-80). Background recording for a session that records the user's position, with the microphone and camera permanently excluded from it (R-82–R-84). Plus the customisation the app had none of — seven themes (R-77) and an interface size (R-78) — and the defects a full audit turned up: a location permission granted in-app that left every location reading gated, the compass tick landing halfway between north and east, comparisons claiming "about the same as" however far away, large readouts ignoring Dynamic Type, and the live chart copying its whole 3,000-sample history on every redraw | Shipped — built and tested in the Simulator; **not yet verified on physical hardware** |
 | **v0.6.0 — Polish, black by default, and the phone in 3D** | A production pass: true black by default (R-77), one design language across every screen (R-46), a shared animation vocabulary with zoom transitions and Reduce Motion throughout (R-50), the Attitude tool (R-86), and the defects a correctness audit turned up — most of them only visible on a real iPhone: a first journey recording dropping its location (R-54, R-82), a background recording leaving the microphone running (R-83), batched fixes dropped and replayed fixes duplicated (R-45), a storage limit stopping at half (R-80), angles averaged as plain numbers (R-26), the bubble sinking on one axis (R-32), the compass dial spinning through south (R-33), device motion waiting on a Location it does not need (R-63) | Shipped — built and tested in the Simulator; **not yet verified on physical hardware** |
+| **v0.6.1 — A layered icon, and an IPA** | The app icon rebuilt as four Liquid Glass groups (P-4, Q-10), and an unsigned IPA on the GitHub release so installing no longer needs Xcode. No other change to the app | Shipped — built and tested in the Simulator; **not yet verified on physical hardware** |
 | **v1.0 — Verified on hardware** | What is left is what a build machine cannot do: on-device verification of every reading, the audio-interruption and 50 Hz checks, and the sound and light baselines measured against a reference meter. The checklist is [`docs/RELEASE.md`](RELEASE.md) §3. There is no plan to publish on the App Store, so nothing here waits on a submission | Planned |
 
 ---
@@ -408,7 +409,7 @@ provisional choice v0.1.0 ships with; none of them is settled.
 | Q-7 | Temperature in a later version: nearby weather (labelled), Bluetooth thermometers, or neither? | Neither in v1 |
 | Q-8 | Widgets, Control Centre controls or Shortcuts actions ("What's the air pressure?") in v1.1? | Undecided |
 | Q-9 | iPad or Apple Watch later, given their different sensor sets? | Undecided |
-| Q-10 | Name check: is "Readout" available on the App Store, and what does the icon look like? | **Settled.** The icon shipped in v0.3.0 — a rising trace with a live point, the mark the tiles already draw, as an Icon Composer document so iOS renders all four appearances. After v0.6.0 it was layered into four glass groups — live point and halo, trace, the tiles' wash, chart rules — without changing the mark. The name check is moot: Readout is shared as source and as an unsigned IPA on GitHub releases, not published on the App Store |
+| Q-10 | Name check: is "Readout" available on the App Store, and what does the icon look like? | **Settled.** The icon shipped in v0.3.0 — a rising trace with a live point, the mark the tiles already draw, as an Icon Composer document so iOS renders all four appearances. In v0.6.1 it was layered into four glass groups — live point and halo, trace, the tiles' wash, chart rules — without changing the mark. The name check is moot: Readout is shared as source and as an unsigned IPA on GitHub releases, not published on the App Store |
 | Q-12 | Recording in the background, so a journey survives the phone being pocketed? | **Settled in v0.5.0, within the limits iOS imposes.** A session that records the user's position carries on, because Core Location's background updates are the mechanism that allows it (R-82). A session without one cannot — there is no mechanism — and the app says so before it starts rather than pretending. The microphone and the camera are excluded by choice, not by limitation (R-83). Readout asks for When In Use, never Always (R-84) |
 | Q-13 | Should a theme be able to change the axis colours, or the caution colours? | **No, for now.** x red, y green, z blue is how three traces are told apart, not decoration, and orange at 85 dB is a warning. A theme colours the background and the accent (R-49, R-77) |
 | Q-14 | How should the phone be shown in 3D, and should it move with the phone through space? | **Settled in v0.6.0.** RealityKit, not SceneKit — SceneKit was soft-deprecated at WWDC25 and gets no new work — built from extruded shapes rather than a model file. It turns from Core Motion's attitude quaternion, since Euler yaw is undefined with the phone upright. It does **not** move through space: integrating acceleration twice drifts metres within seconds, so a push sways the model on a spring and it settles back, and the explainer says why (R-86, P-2) |

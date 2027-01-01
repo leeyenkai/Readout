@@ -101,7 +101,7 @@ xcodebuild -project Readout.xcodeproj -scheme Readout \
 
 ## Status
 
-**v0.6.0.** Everything above is built and tested in the Simulator, and CI builds and tests
+**v0.6.1.** Everything above is built and tested in the Simulator, and CI builds and tests
 every push. It has not yet been verified on a physical iPhone — the on-device checklist that
 gates 1.0 is in [`docs/RELEASE.md`](docs/RELEASE.md) §3. There is no plan to put it on the
 App Store; it is made to be shared, as an `.ipa` or as source.

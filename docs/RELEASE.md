@@ -152,12 +152,12 @@ have to be researched twice:
 
 ## 5. Putting the IPA on a release
 
-From v0.6.0 on, every GitHub release carries an IPA as well as the source. Once the version is tagged and the
-release exists:
+From v0.6.0 on, every GitHub release carries an IPA as well as the source. Once the version is
+tagged and the release exists:
 
 ```bash
-scripts/build-ipa.sh v0.6.0
-gh release upload v0.6.0 build/ipa/Readout-0.6.0-unsigned.ipa
+scripts/build-ipa.sh v0.6.1
+gh release upload v0.6.1 build/ipa/Readout-0.6.1-unsigned.ipa
 ```
 
 The script builds from the tag, not the working tree, and stops if the tag and the app's version

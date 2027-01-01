@@ -8,6 +8,11 @@ requirement IDs in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## [Unreleased]
 
+## [0.6.1] — 2027-01-01
+
+**A new icon, and an IPA to download.** Nothing else in the app has changed since 0.6.0. The
+on-device pass that gates v1.0 is still outstanding ([`docs/RELEASE.md`](docs/RELEASE.md) §3).
+
 ### Added
 
 - **An IPA on the GitHub release**, so installing Readout no longer needs Xcode. It is unsigned:
@@ -542,7 +547,8 @@ not in this release.
   in the Simulator, where every value comes from the synthetic source and the permission gate
   is skipped.
 
-[Unreleased]: https://github.com/leeyenkai/Readout/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/leeyenkai/Readout/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/leeyenkai/Readout/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/leeyenkai/Readout/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/leeyenkai/Readout/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/leeyenkai/Readout/compare/v0.3.0...v0.4.0
