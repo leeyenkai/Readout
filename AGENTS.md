@@ -54,7 +54,7 @@ Readout/
 ├── docs/RELEASE.md         What is done for release, and the on-device checklist
 ├── docs/screenshots/       Simulator captures shown in the README
 ├── docs/assets/            The icon and social preview image the README and GitHub use
-├── scripts/                screenshots.sh and other one-off tooling
+├── scripts/                build-ipa.sh (the release IPA), screenshots.sh and other tooling
 ├── Config/Info.plist       The one Info.plist key Xcode's generator cannot produce:
 │                           UIBackgroundModes. Generated keys are merged on top of it
 ├── Readout/                App target
@@ -151,7 +151,8 @@ Readout/
   Semantic Versioning. Put entries under `## [Unreleased]` and cite requirement IDs where
   one applies, for example `- Sound meter now warns at 85 dB (R-34).`
 - When a release is cut, move `[Unreleased]` to a version heading with a date, and update the
-  milestone table in `docs/SPEC.md` §12.
+  milestone table in `docs/SPEC.md` §12. The GitHub release gets an unsigned IPA from
+  `scripts/build-ipa.sh <tag>` as well as the source (`docs/RELEASE.md` §5).
 - **Keep `docs/SPEC.md` honest.** If a feature lands, or lands only partly, change its status in
   the same commit. Do not mark something Done that has not been verified to work.
 - Commit messages: imperative mood, a short subject line, body explaining why where it is not

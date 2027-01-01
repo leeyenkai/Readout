@@ -1,12 +1,13 @@
 # Sharing Readout
 
 Readout is a hobby project. There is no plan to put it on the App Store, so "ready" here means
-ready to hand to somebody: they can clone it, build it, run it on their own iPhone, and either
-trust what it tells them or know exactly where it is guessing.
+ready to hand to somebody: they can install the `.ipa` from a release or build it themselves, run
+it on their own iPhone, and either trust what it tells them or know exactly where it is guessing.
 
 Everything in §1 is done in the repository. §2 is what the person you share it with has to do,
 §3 is the on-device work that decides whether the numbers can be trusted, and §4 is the
-paperwork a submission would need, kept only in case that ever changes.
+paperwork a submission would need, kept only in case that ever changes. §5 is how the IPA gets
+onto a release.
 
 > **Signing is deliberately unset.** `DEVELOPMENT_TEAM` is blank, so whoever opens the project
 > signs with their own team. Xcode asks for it the first time they build to a device; §2 says
@@ -26,10 +27,29 @@ paperwork a submission would need, kept only in case that ever changes.
 | Licence | `LICENSE` (MIT) — anyone may take this and do what they like with it |
 | Contributing | `CONTRIBUTING.md`, and `AGENTS.md` for the full working agreement |
 | CI | `.github/workflows/ci.yml` — builds and runs the test suite on every push |
+| Release IPA | `scripts/build-ipa.sh` — builds an unsigned `.ipa` from a tag, for attaching to the GitHub release (§5) |
 | Warnings | `SWIFT_TREAT_WARNINGS_AS_ERRORS` and `GCC_TREAT_WARNINGS_AS_ERRORS` are on; the tree builds clean |
 | Export compliance | `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO` — the app uses no encryption. It makes no network request of its own; the optional Apple Maps route view has iOS fetch map tiles over the system's own transport (R-81) |
 
 ## 2. Running it on an iPhone
+
+### From the release's IPA
+
+No Xcode needed, only an iPhone on **iOS 26 or later**:
+
+1. Download `Readout-<version>-unsigned.ipa` from the
+   [latest release](https://github.com/leeyenkai/Readout/releases/latest).
+2. Open it in a sideloading tool — AltStore, SideStore or Sideloadly — and sign in with an Apple
+   ID. The tool signs the app with that ID and installs it. iOS refuses an unsigned app, so
+   opening the file on the phone by itself does nothing.
+3. Trust the certificate and turn on Developer Mode if iOS asks: Settings → General → VPN &
+   Device Management, and Settings → Privacy & Security → Developer Mode.
+4. With a free Apple ID, refresh it in the same tool every seven days or it stops opening.
+
+It is unsigned on purpose. Signed with a personal development certificate it would install only
+on the devices registered to that account, and would carry the signer's name and email.
+
+### From source
 
 What somebody needs, start to finish:
 
@@ -129,3 +149,16 @@ have to be researched twice:
   > The app makes no network requests of its own. Showing a recorded route on Apple Maps, which
   > is off by default and chosen by the user, has iOS fetch map tiles; nothing measured or
   > recorded is ever uploaded.
+
+## 5. Putting the IPA on a release
+
+From v0.6.0 on, every GitHub release carries an IPA as well as the source. Once the version is tagged and the
+release exists:
+
+```bash
+scripts/build-ipa.sh v0.6.0
+gh release upload v0.6.0 build/ipa/Readout-0.6.0-unsigned.ipa
+```
+
+The script builds from the tag, not the working tree, and stops if the tag and the app's version
+disagree.

@@ -8,6 +8,12 @@ requirement IDs in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## [Unreleased]
 
+### Added
+
+- **An IPA on the GitHub release**, so installing Readout no longer needs Xcode. It is unsigned:
+  a sideloading tool signs it with the installer's own Apple ID. `scripts/build-ipa.sh` builds it
+  from a tag, and `docs/RELEASE.md` §2 and §5 cover installing and publishing it.
+
 ### Changed
 
 - **The app icon has depth.** The same rising trace and live point, now built as four Liquid

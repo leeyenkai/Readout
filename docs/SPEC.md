@@ -14,12 +14,12 @@ the milestone table in [§12](#12-milestones).
 ## 1. Overview
 
 Readout is a free, lightweight iPhone app that turns the phone's built-in sensors into clear,
-live readings for curious everyday users. It is shared as source and built from Xcode; there is
-no plan to publish it on the App Store. It explains what each sensor measures, compares
+live readings for curious everyday users. It is shared on GitHub, as source and as an
+unsigned IPA; there is no plan to publish it on the App Store. It explains what each sensor measures, compares
 readings to everyday references, and adds five instruments: a 3D view of the phone's attitude,
 spirit level, compass, sound meter and light meter.
 
-It is a hobby project with no monetisation and no distribution: no ads, no in-app purchases,
+It is a hobby project with no monetisation and no store listing: no ads, no in-app purchases,
 no account, and nothing to sign up to.
 
 ### 1.1 Design principles
@@ -408,7 +408,7 @@ provisional choice v0.1.0 ships with; none of them is settled.
 | Q-7 | Temperature in a later version: nearby weather (labelled), Bluetooth thermometers, or neither? | Neither in v1 |
 | Q-8 | Widgets, Control Centre controls or Shortcuts actions ("What's the air pressure?") in v1.1? | Undecided |
 | Q-9 | iPad or Apple Watch later, given their different sensor sets? | Undecided |
-| Q-10 | Name check: is "Readout" available on the App Store, and what does the icon look like? | **Settled.** The icon shipped in v0.3.0 — a rising trace with a live point, the mark the tiles already draw, as an Icon Composer document so iOS renders all four appearances. After v0.6.0 it was layered into four glass groups — live point and halo, trace, the tiles' wash, chart rules — without changing the mark. The name check is moot: Readout is shared as source and run from Xcode, not published |
+| Q-10 | Name check: is "Readout" available on the App Store, and what does the icon look like? | **Settled.** The icon shipped in v0.3.0 — a rising trace with a live point, the mark the tiles already draw, as an Icon Composer document so iOS renders all four appearances. After v0.6.0 it was layered into four glass groups — live point and halo, trace, the tiles' wash, chart rules — without changing the mark. The name check is moot: Readout is shared as source and as an unsigned IPA on GitHub releases, not published on the App Store |
 | Q-12 | Recording in the background, so a journey survives the phone being pocketed? | **Settled in v0.5.0, within the limits iOS imposes.** A session that records the user's position carries on, because Core Location's background updates are the mechanism that allows it (R-82). A session without one cannot — there is no mechanism — and the app says so before it starts rather than pretending. The microphone and the camera are excluded by choice, not by limitation (R-83). Readout asks for When In Use, never Always (R-84) |
 | Q-13 | Should a theme be able to change the axis colours, or the caution colours? | **No, for now.** x red, y green, z blue is how three traces are told apart, not decoration, and orange at 85 dB is a warning. A theme colours the background and the accent (R-49, R-77) |
 | Q-14 | How should the phone be shown in 3D, and should it move with the phone through space? | **Settled in v0.6.0.** RealityKit, not SceneKit — SceneKit was soft-deprecated at WWDC25 and gets no new work — built from extruded shapes rather than a model file. It turns from Core Motion's attitude quaternion, since Euler yaw is undefined with the phone upright. It does **not** move through space: integrating acceleration twice drifts metres within seconds, so a push sways the model on a spring and it settles back, and the explainer says why (R-86, P-2) |

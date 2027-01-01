@@ -64,7 +64,18 @@ makes no network request of its own — the one optional exception, showing a re
 Apple Maps, is off until you turn it on. Microphone audio and camera frames are read in memory
 for a level and never saved. Each permission is asked for only when a reading needs it.
 
-## Getting started
+## Install it
+
+Download the `.ipa` from the [latest release](https://github.com/leeyenkai/Readout/releases/latest).
+You need an iPhone on iOS 26 or later.
+
+The file is unsigned, so it will not install by opening it on the phone: a sideloading tool such
+as [AltStore](https://altstore.io), [SideStore](https://sidestore.io) or
+[Sideloadly](https://sideloadly.io) signs it with your own Apple ID and installs it. With a free
+Apple ID the app has to be refreshed every seven days. The steps are in
+[`docs/RELEASE.md`](docs/RELEASE.md) §2.
+
+## Build it yourself
 
 You need Xcode 26 or later, and an iPhone on iOS 26 or the Simulator. There are no
 dependencies to install.
@@ -93,7 +104,7 @@ xcodebuild -project Readout.xcodeproj -scheme Readout \
 **v0.6.0.** Everything above is built and tested in the Simulator, and CI builds and tests
 every push. It has not yet been verified on a physical iPhone — the on-device checklist that
 gates 1.0 is in [`docs/RELEASE.md`](docs/RELEASE.md) §3. There is no plan to put it on the
-App Store; it is made to be built and shared.
+App Store; it is made to be shared, as an `.ipa` or as source.
 
 ## Documentation
 
