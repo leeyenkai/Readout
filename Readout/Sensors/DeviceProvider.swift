@@ -1,6 +1,11 @@
 import UIKit
 
 /// Battery, proximity and thermal state — reported by iOS rather than measured (SPEC §3).
+///
+/// iOS says when one of these changes and nothing in between, which for a battery can be a
+/// quarter of an hour. Each is also repeated once a second while it runs: a recording started
+/// on a reading already on screen otherwise waited for a change and kept nothing, and its
+/// chart and statistics stayed empty. The Simulator's source repeats, so it never showed there.
 @MainActor
 final class DeviceProvider: SensorProvider {
     let readings: Set<ReadingID> = [.battery, .proximity, .thermalState]
@@ -8,20 +13,13 @@ final class DeviceProvider: SensorProvider {
 
     private var active: Set<ReadingID> = []
     private var observers: [ReadingID: [NSObjectProtocol]] = [:]
+    private var heartbeat: Timer?
 
+    /// Every iPhone has all three. Proximity used to be tested for by switching it on and
+    /// reading it back, but the hub asks before the app has finished launching, when a "no"
+    /// would only mean too early — and would hide the tile for good.
     func isSupported(_ reading: ReadingID) -> Bool {
-        switch reading {
-        case .proximity:
-            // Asking is the only way to find out, so enable briefly and see if iOS agrees.
-            let device = UIDevice.current
-            guard !device.isProximityMonitoringEnabled else { return true }
-            device.isProximityMonitoringEnabled = true
-            let supported = device.isProximityMonitoringEnabled
-            device.isProximityMonitoringEnabled = false
-            return supported
-        default:
-            return true
-        }
+        readings.contains(reading)
     }
 
     func start(_ reading: ReadingID, rate: ActivationRate) {
@@ -50,10 +48,30 @@ final class DeviceProvider: SensorProvider {
         default:
             break
         }
+        startHeartbeat()
+    }
+
+    private func startHeartbeat() {
+        guard heartbeat == nil else { return }
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.publishActive() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        heartbeat = timer
+    }
+
+    private func publishActive() {
+        if active.contains(.battery) { publishBattery() }
+        if active.contains(.proximity) { publishProximity() }
+        if active.contains(.thermalState) { publishThermalState() }
     }
 
     func stop(_ reading: ReadingID) {
         active.remove(reading)
+        if active.isEmpty {
+            heartbeat?.invalidate()
+            heartbeat = nil
+        }
         observers[reading]?.forEach(NotificationCenter.default.removeObserver)
         observers[reading] = nil
         switch reading {

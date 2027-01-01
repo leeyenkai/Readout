@@ -96,4 +96,9 @@ struct SpiritLevelTests {
         let data = try JSONEncoder().encode(zero)
         #expect(try JSONDecoder().decode(LevelZero.self, from: data) == zero)
     }
+
+    @Test("A gravity vector with no numbers in it is an edge, not a crash")
+    func edgeWithoutGravity() {
+        #expect(LevelMaths.edgeQuarterTurns(gravity: Vector3(x: .nan, y: .nan, z: .nan)) == 0)
+    }
 }

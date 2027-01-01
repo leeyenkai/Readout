@@ -11,6 +11,8 @@ import SwiftUI
 /// out, and stays off until somebody says otherwise.
 struct RoutePanel: View {
     let route: [RecordedCoordinate]
+    /// How many were recorded. The route drawn from them is thinned as it grows.
+    let positionCount: Int
     /// Draws the track on from its start as the panel appears — for a saved recording, whose
     /// whole route arrives at once. The live view's route builds up by itself.
     var drawsOn = false
@@ -51,7 +53,7 @@ struct RoutePanel: View {
     @ViewBuilder
     private var footer: some View {
         HStack(spacing: 10) {
-            Text("\(route.count.formatted()) positions")
+            Text("\(positionCount.formatted()) positions")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .contentTransition(.numericText())
@@ -157,7 +159,7 @@ private struct RouteTrace: View {
     private static func scaleText(_ metres: Double) -> String {
         metres >= 1_000
             ? "\(ValueFormatting.decimal(metres / 1_000, digits: metres >= 10_000 ? 0 : 1)) km"
-            : "\(ValueFormatting.decimal(metres, digits: 0)) m"
+            : "\(ValueFormatting.decimal(metres, digits: metres < 1 ? 1 : 0)) m"
     }
 
     private var accessibilityLabel: String {

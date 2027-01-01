@@ -43,7 +43,10 @@ enum LevelMaths {
     /// Which edge the phone is standing on, in quarter turns clockwise from upright: 0 on its
     /// bottom edge, 1 on its left side, 2 upside down, −1 on its right side.
     static func edgeQuarterTurns(gravity: Vector3) -> Int {
-        let quarters = Int((rawEdgeAngle(gravity: gravity) / 90).rounded())
+        let angle = rawEdgeAngle(gravity: gravity)
+        // Int(_: Double) traps on NaN rather than clamping.
+        guard angle.isFinite else { return 0 }
+        let quarters = Int((angle / 90).rounded())
         // ±180° are the same edge; call it 2 either way.
         return quarters == -2 ? 2 : quarters
     }

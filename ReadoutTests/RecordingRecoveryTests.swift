@@ -17,7 +17,8 @@ struct RecordingRecoveryTests {
 
     private func makeService(
         store: RecordingStore,
-        isStorePersistent: Bool = true
+        isStorePersistent: Bool = true,
+        commit: @escaping @MainActor (ModelContext) throws -> Void = { try $0.save() }
     ) throws -> (service: RecordingService, container: ModelContainer) {
         // The schema has to be on the configuration as well as the container, or the fetch
         // below finds no configuration for the model and traps inside SwiftData.
@@ -32,7 +33,8 @@ struct RecordingRecoveryTests {
             store: store,
             context: container.mainContext,
             settings: settings,
-            isStorePersistent: isStorePersistent
+            isStorePersistent: isStorePersistent,
+            commit: commit
         )
         // The container is handed back so the test keeps it alive: let it go out of scope and
         // the context it owns goes with it, and the next use traps inside SwiftData.
@@ -184,7 +186,7 @@ struct RecordingRecoveryTests {
 
     @Test("The most serious failure is the one reported")
     func failureOrdering() {
-        #expect(RecordingFailure.Kind.discarded > RecordingFailure.Kind.couldNotStart)
+        #expect(RecordingFailure.Kind.notListed > RecordingFailure.Kind.couldNotStart)
         #expect(RecordingFailure.Kind.couldNotStart > RecordingFailure.Kind.stoppedAtLimit)
         #expect(RecordingFailure.Kind.stoppedAtLimit > RecordingFailure.Kind.samplesDropped)
     }

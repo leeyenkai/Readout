@@ -92,7 +92,7 @@ struct ComparisonPanel: View {
     }
 
     private var currentValue: Double? {
-        hub.sample(descriptor.id).flatMap(descriptor.summaryValue).flatMap { $0.isFinite ? $0 : nil }
+        hub.currentSample(descriptor.id).flatMap(descriptor.summaryValue).flatMap { $0.isFinite ? $0 : nil }
     }
 }
 

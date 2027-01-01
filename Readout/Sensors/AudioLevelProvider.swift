@@ -40,9 +40,11 @@ final class AudioLevelProvider: SensorProvider {
     /// `engine.start()` is still installed. Removing it only when the engine was running
     /// left it behind, and the next `installTap` on the same bus traps inside AVFAudio.
     private var hasTap = false
-    /// The format the tap was installed with, to tell a real change of input from noise.
-    private var tapFormat: AVAudioFormat?
     private var observers: [NSObjectProtocol] = []
+    private var retry: Task<Void, Never>?
+
+    /// How long to wait before asking for a refused microphone again.
+    private static let retryInterval: Duration = .seconds(2)
 
     /// Every iPhone has a microphone, and `AVAudioSession.availableInputs` answers only for
     /// the session's *current* category — which is a playback one until the meter starts, so
@@ -66,6 +68,8 @@ final class AudioLevelProvider: SensorProvider {
         isWanted = false
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
+        retry?.cancel()
+        retry = nil
         teardown()
         status = .stopped
     }
@@ -77,21 +81,25 @@ final class AudioLevelProvider: SensorProvider {
             let session = AVAudioSession.sharedInstance()
             // Measurement mode turns off the automatic gain that would distort a level reading.
             try session.setCategory(.record, mode: .measurement, options: [])
+            // Off by default, which silenced Readout's own taps as a recording of the sound
+            // level started and stopped (R-51).
+            try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
 
+            // A new engine each time. One that has already run keeps the format of the input
+            // it ran with, and installing a tap after the microphone has changed — headphones
+            // in or out — raises an exception Swift cannot catch.
+            engine = AVAudioEngine()
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
-            guard format.sampleRate > 0 else {
-                teardown()
-                status = .interrupted
+            // With no input to be had the format comes back empty, in either of these ways,
+            // and a tap installed with it raises the same exception.
+            guard format.sampleRate > 0, format.channelCount > 0 else {
+                waitForMicrophone()
                 return
             }
-            let meter = meter
-            input.installTap(onBus: 0, bufferSize: 1_024, format: format) { buffer, _ in
-                meter.consume(buffer)
-            }
+            input.installTap(onBus: 0, bufferSize: 1_024, format: format, block: meter.tapBlock)
             hasTap = true
-            tapFormat = format
             engine.prepare()
             try engine.start()
             isRunning = true
@@ -99,8 +107,23 @@ final class AudioLevelProvider: SensorProvider {
             startPublishing()
         } catch {
             // Routine: another app holds the microphone, or an interruption is still in force.
-            teardown()
-            status = .interrupted
+            waitForMicrophone()
+        }
+    }
+
+    /// Says the microphone is taken, and keeps asking until it is given back.
+    ///
+    /// iOS announces the end of an interruption only to a session that was running when it
+    /// began. A meter opened during a phone call never was, so nothing came to tell it the
+    /// call had ended and it said "Paused" until the screen was left.
+    private func waitForMicrophone() {
+        teardown()
+        status = .interrupted
+        retry?.cancel()
+        retry = Task { [weak self] in
+            try? await Task.sleep(for: Self.retryInterval)
+            guard !Task.isCancelled, let self, isWanted, !isRunning else { return }
+            startEngine()
         }
     }
 
@@ -111,7 +134,6 @@ final class AudioLevelProvider: SensorProvider {
         if hasTap {
             engine.inputNode.removeTap(onBus: 0)
             hasTap = false
-            tapFormat = nil
         }
         if engine.isRunning {
             engine.stop()
@@ -135,11 +157,10 @@ final class AudioLevelProvider: SensorProvider {
         observers.append(centre.addObserver(
             forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
         ) { [weak self] notification in
-            // Notification is not Sendable, so the two values that matter are read here and
-            // only they cross to the main actor.
+            // Notification is not Sendable, so the value that matters is read here and only it
+            // crosses to the main actor.
             let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-            let options = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt
-            MainActor.assumeIsolated { self?.handleInterruption(type: type, options: options) }
+            MainActor.assumeIsolated { self?.handleInterruption(type: type) }
         })
         // A headset or Bluetooth microphone arriving changes the hardware format, and a tap
         // installed with the old one asserts. Reinstall it against the new route.
@@ -155,17 +176,24 @@ final class AudioLevelProvider: SensorProvider {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.handleMediaServicesReset() }
         })
+        // The input changed its format — an audio interface switching rate — and the engine
+        // has stopped itself. It posts this from a queue it is waiting on, and replacing the
+        // engine there can deadlock, so this only leaves a note for the main actor.
+        observers.append(centre.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.handleConfigurationChange() }
+        })
     }
 
-    private func handleInterruption(type: UInt?, options: UInt?) {
+    /// `shouldResume` is not asked for. It is advice about starting to *play* again without
+    /// being told to; a meter that is still on screen is still wanted.
+    private func handleInterruption(type: UInt?) {
         guard let type, let kind = AVAudioSession.InterruptionType(rawValue: type) else { return }
         switch kind {
         case .began:
-            teardown()
-            status = .interrupted
+            waitForMicrophone()
         case .ended:
-            let resumable = AVAudioSession.InterruptionOptions(rawValue: options ?? 0)
-            guard resumable.contains(.shouldResume) else { return }
             restart()
         @unknown default:
             restart()
@@ -175,30 +203,25 @@ final class AudioLevelProvider: SensorProvider {
     /// Restarts only when the input itself has changed. The meter's own category change
     /// posts a route change too, and restarting on every one of them tore the engine down
     /// straight after it started — and threw the level back to nothing each time.
-    ///
-    /// A configuration change restarts only if the hardware format really moved away from
-    /// the tap's: starting the session can post one of its own, and restarting for that
-    /// would post another.
     private func handleRouteChange(reason: UInt?) {
         guard isRunning, let reason, let kind = AVAudioSession.RouteChangeReason(rawValue: reason) else { return }
         switch kind {
         case .newDeviceAvailable, .oldDeviceUnavailable:
             restart()
-        case .routeConfigurationChange:
-            let format = engine.inputNode.outputFormat(forBus: 0)
-            if format.sampleRate != tapFormat?.sampleRate || format.channelCount != tapFormat?.channelCount {
-                restart()
-            }
         default:
             break
         }
     }
 
+    /// Restarts only if the engine really has stopped: starting the session can post one of
+    /// these of its own, and restarting for that would post another.
+    private func handleConfigurationChange() {
+        guard isRunning, !engine.isRunning else { return }
+        restart()
+    }
+
     private func handleMediaServicesReset() {
-        teardown()
-        engine = AVAudioEngine()
-        guard isWanted else { return }
-        startEngine()
+        restart()
     }
 
     private func startPublishing() {
@@ -213,7 +236,8 @@ final class AudioLevelProvider: SensorProvider {
     }
 
     private func publish() {
-        guard isRunning, status == .live, meter.hasReading else { return }
+        // A level nobody is measuring any more is not repeated as if it were new (P-2).
+        guard isRunning, status == .live, meter.isFresh() else { return }
         let rms = meter.smoothedRMS
         let decibels = SoundLevelMaths.decibels(rms: rms, calibrationOffset: calibrationOffset)
         output?(.soundLevel, SensorSample(values: [decibels], note: "Estimate"))
@@ -221,7 +245,7 @@ final class AudioLevelProvider: SensorProvider {
 }
 
 /// Bridges the audio thread and the main actor: the tap writes, the timer reads.
-private final class LevelMeter: @unchecked Sendable {
+final class LevelMeter: @unchecked Sendable {
     private let lock = NSLock()
     private var smoothed: Double = 0
     private var constant: TimeInterval = 0.125
@@ -229,6 +253,7 @@ private final class LevelMeter: @unchecked Sendable {
     /// every start read about 20 dB low and crept up over the next second — and that ramp
     /// went into the average, the quietest figure and any calibration taken straight away.
     private var hasValue = false
+    private var lastBuffer: TimeInterval = 0
 
     var timeConstant: TimeInterval {
         get { lock.withLock { constant } }
@@ -241,6 +266,19 @@ private final class LevelMeter: @unchecked Sendable {
 
     var hasReading: Bool {
         lock.withLock { hasValue }
+    }
+
+    /// Whether sound has reached the meter within the last half second. Buffers come many
+    /// times a second while the microphone runs.
+    func isFresh(at uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        lock.withLock { hasValue && uptime - lastBuffer < 0.5 }
+    }
+
+    /// What the audio engine is given to call, which it does on its own real-time thread. Made
+    /// here rather than inline in `AudioLevelProvider`, where it would belong to the main actor
+    /// and Swift's check on entry would stop the app at the first buffer.
+    var tapBlock: AVAudioNodeTapBlock {
+        { @Sendable [self] buffer, _ in consume(buffer) }
     }
 
     func reset() {
@@ -261,7 +299,9 @@ private final class LevelMeter: @unchecked Sendable {
         }
         let rms = sqrt(sum / Double(count))
         let interval = Double(count) / buffer.format.sampleRate
+        let uptime = ProcessInfo.processInfo.systemUptime
         lock.withLock {
+            lastBuffer = uptime
             // The first buffer is taken as it is, so the level starts where the room is.
             guard hasValue else {
                 smoothed = rms

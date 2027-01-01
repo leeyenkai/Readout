@@ -179,6 +179,22 @@ final class AppSettings {
         readingOrder = order
     }
 
+    /// Puts a dropped tile in the place of the one it was dropped on. Moving forwards that is
+    /// after it, or a tile could never be dropped into last place and dropping one on its
+    /// next neighbour did nothing.
+    func move(_ reading: ReadingID, onto target: ReadingID) {
+        let order = ordered(ReadingCatalog.all).map(\.id)
+        guard let from = order.firstIndex(of: reading), let to = order.firstIndex(of: target) else { return }
+        guard from < to else {
+            move(reading, before: target)
+            return
+        }
+        var moved = order
+        moved.remove(at: from)
+        moved.insert(reading, at: to)
+        readingOrder = moved
+    }
+
     func resetOrder() {
         readingOrder = []
     }

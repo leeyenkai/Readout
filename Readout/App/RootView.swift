@@ -8,6 +8,7 @@ struct RootView: View {
     @Environment(RecordingService.self) private var recorder
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection: AppTab = .readings
+    @State private var isShowingFailure = false
 
     var body: some View {
         TabView(selection: $selection) {
@@ -51,13 +52,22 @@ struct RootView: View {
         .alert(
             recorder.failure?.kind.title ?? "Recording",
             isPresented: Binding(
-                get: { recorder.failure != nil },
+                get: { isShowingFailure && recorder.failure != nil },
                 set: { if !$0 { recorder.failure = nil } }
             )
         ) {
             Button("OK") { recorder.failure = nil }
         } message: {
             Text(recorder.failure?.message ?? "")
+        }
+        // A recording usually fails as a sheet closes — the live view, or New Recording — and an
+        // alert put up in the same moment is dropped. It waits for the sheet to be gone.
+        .task(id: recorder.failure) {
+            isShowingFailure = false
+            guard recorder.failure != nil else { return }
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            isShowingFailure = true
         }
         .task {
             recorder.reconcileFiles()

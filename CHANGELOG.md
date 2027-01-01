@@ -8,6 +8,77 @@ requirement IDs in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## [Unreleased]
 
+## [0.6.2] — 2027-01-01
+
+**The crash on a real iPhone, and everything else a real iPhone would have found.** v0.6.1 was
+the first version to run on hardware and stopped as soon as Motion & Fitness was allowed. This
+fixes that, then the results of reading the whole app again for what the Simulator cannot show:
+sensors that leave values out, say nothing for minutes, arrive late, or are taken away. Built and
+tested in the Simulator; the fixes themselves have still to be confirmed on an iPhone
+([`docs/RELEASE.md`](docs/RELEASE.md) §3).
+
+### Fixed — crashes and lost recordings
+
+- **Allowing Motion & Fitness crashed Readout, and then so did every launch.** Core Motion
+  reports steps on a thread of its own, and the code receiving them was marked as belonging to
+  the main one, which Swift checks and stops the app for. Once the permission was granted the
+  Activity tile asked for steps at launch, so there was no way back in (R-54, R-70).
+- **The Sound meter would have crashed the same way**, at the first sound after the microphone
+  was allowed: the audio engine also calls back on its own thread (R-34, R-66).
+- The Sound meter starts a new audio engine each time, and does not start at all when there is
+  no input to be had. Reusing one after headphones were plugged in or out could crash it (R-66).
+- The spirit level no longer stops the app if Core Motion reports a direction with no numbers
+  in it (R-32).
+- **A recording is no longer deleted when it cannot be added to the list.** With storage full,
+  Stop threw away hours of samples that were already safely written. They are kept, Readout says
+  so, and the recording appears the next time the app starts (R-40, R-61).
+- A recording whose phone runs out of storage ends there and says why, rather than counting on
+  to its limit keeping nothing, and never leaves half a row in its file (R-40, R-45).
+- **Recording Battery, Phone heat or Proximity from its own screen kept nothing.** iOS reports
+  them only when they change; they now report once a second. Battery's chart and statistics were
+  empty for the same reason (R-25, R-26, R-38).
+- Opening a very large recording no longer holds the whole file in memory (R-43).
+
+### Fixed — sensors
+
+- **The camera could come back on by itself** after Readout had been interrupted or left while
+  measuring light, with its green indicator lit and nobody using it (R-58, R-64).
+- **The Sound meter could stay on "Paused" for good** when opened during a call. It now asks for
+  the microphone again until it gets it (R-34, R-66).
+- The sound level stops, rather than repeating its last value, if the microphone goes quiet.
+- **Magnetic field takes out the phone's own magnetism**, which can swamp the Earth's field it is
+  being compared with, and asks for a figure of eight while it cannot (SPEC §3, reading 4).
+- The spirit level, Attitude, Acceleration and Orientation no longer wait for ever near metal or
+  in a magnetic case, where Core Motion will not give a compass direction (R-32, R-86).
+- 50 Hz recordings keep the samples that arrive late behind a busy screen, dated when they were
+  measured (R-39).
+- An accuracy, position, pace, distance or floor count the phone does not know is shown as "—"
+  and left out of averages and CSV files, where it was −1 m or 0 (R-45, P-2).
+- Cadence returns to nothing when you stop walking, and steps start again at midnight (R-70).
+- Changing between true and magnetic north takes effect at once, a locked bearing follows it,
+  and GPS no longer stays on for a magnetic heading (R-33, R-64).
+- The front camera is given up when the last thing using it stops; it used to stay selected for
+  the Light reading and its calibration (R-67).
+
+### Fixed — screens
+
+- A paused or stopped microphone or camera no longer leaves its old figure on tiles, in "How that
+  compares", under Hold or on the clipboard (R-19, P-2).
+- The Light meter says "Starting the camera…" rather than "No camera preview on this device".
+- One- and five-minute charts draw far fewer points for the same shape, spikes included (R-25).
+- Haptics work while the microphone is on, and when a long press starts editing the grid; the
+  spirit level's no longer chatters at the edge of level (R-51).
+- A heading just west of north is compared with north; a tile can be dragged into last place;
+  tapping Apply twice no longer doubles a calibration; switching Include gravity starts its
+  statistics again; a route across the date line is drawn in one piece; a message about a failed
+  recording waits for the sheet in front of it to close.
+
+### Added
+
+- `scripts/check-callbacks.py`, run by CI: it compiles the app for a real iPhone and fails if
+  any callback handed to iOS could stop the app this way. The Simulator never runs the sensor
+  code, so the tests alone could not see it (R-71).
+
 ## [0.6.1] — 2027-01-01
 
 **A new icon, and an IPA to download.** Nothing else in the app has changed since 0.6.0. The
@@ -547,7 +618,8 @@ not in this release.
   in the Simulator, where every value comes from the synthetic source and the permission gate
   is skipped.
 
-[Unreleased]: https://github.com/leeyenkai/Readout/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/leeyenkai/Readout/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/leeyenkai/Readout/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/leeyenkai/Readout/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/leeyenkai/Readout/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/leeyenkai/Readout/compare/v0.4.0...v0.5.0

@@ -28,6 +28,22 @@ enum CompassMaths {
         return (heading - bearing + 540).truncatingRemainder(dividingBy: 360) - 180
     }
 
+    /// What a heading sample's note says it was measured from.
+    static let trueNorth = "True north"
+    static let magneticNorth = "Magnetic north"
+
+    /// A bearing measured from one north, as the other would give it — or nothing, when how far
+    /// apart the two are here is not known.
+    static func bearing(_ bearing: Double, from old: String, to new: String, declination: Double?) -> Double? {
+        guard old != new else { return bearing }
+        guard let declination else { return nil }
+        switch (old, new) {
+        case (magneticNorth, trueNorth): return normalised(bearing + declination)
+        case (trueNorth, magneticNorth): return normalised(bearing - declination)
+        default: return nil
+        }
+    }
+
     /// The next heading, kept continuous with the one before: 350° followed by 10° is 370°.
     ///
     /// The dial turns to the heading with an animation, and animating from 359° to 1° turns

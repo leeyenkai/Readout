@@ -25,7 +25,7 @@ struct LiveRecordingView: View {
                     summary
 
                     if !recorder.route.isEmpty {
-                        RoutePanel(route: recorder.route)
+                        RoutePanel(route: recorder.route, positionCount: recorder.routeFixesSeen)
                             .transition(.blurReplace)
                     }
 

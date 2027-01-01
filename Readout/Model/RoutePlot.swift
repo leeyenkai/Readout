@@ -38,8 +38,14 @@ enum RoutePlot {
         // pole itself it is none at all, which the floor keeps out of the division below.
         let convergence = max(cos(centreLatitude * .pi / 180), 0.01)
 
+        // Longitude jumps from 180 to −180 in the middle of the Pacific. Measured from the
+        // route's first fix, the short way round, a journey across that line stays in one piece.
+        let origin = route[0].longitude
         let projected = route.map { fix in
-            CGPoint(x: fix.longitude * convergence, y: -fix.latitude)
+            CGPoint(
+                x: CompassMaths.drift(from: origin, to: fix.longitude) * convergence,
+                y: -fix.latitude
+            )
         }
         let xs = projected.map(\.x)
         let ys = projected.map(\.y)

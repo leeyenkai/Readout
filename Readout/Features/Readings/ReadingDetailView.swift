@@ -66,8 +66,8 @@ struct ReadingDetailView: View {
         if descriptor.requiresExplicitStart && !isRunning {
             ProximityStartCard(descriptor: descriptor) {
                 isRunning = true
-                lease = hub.activate(reading, rate: .standard)
                 hub.resetStats(reading)
+                lease = hub.activate(reading, rate: .standard)
             }
         } else {
             LiveValuePanel(descriptor: descriptor, units: settings.displayUnits)
@@ -119,7 +119,12 @@ struct ReadingDetailView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Toggle("Include gravity", isOn: Binding(
                     get: { settings.accelerationIncludesGravity },
-                    set: { settings.accelerationIncludesGravity = $0 }
+                    set: {
+                        settings.accelerationIncludesGravity = $0
+                        // With and without gravity are two scales; one chart and one set of
+                        // statistics cannot hold both.
+                        hub.clearHistory(.acceleration)
+                    }
                 ))
                 .font(.subheadline.weight(.medium))
                 // A recording's acceleration column means one thing from start to finish
@@ -140,10 +145,11 @@ struct ReadingDetailView: View {
         guard !descriptor.requiresExplicitStart else { return }
         guard lease == nil else { return }
         isRunning = true
-        lease = hub.activate(reading, rate: .display)
         // "Since you opened this" means since now. The history behind the chart is kept, but
-        // the statistics used to reach back to whenever the reading first ran.
+        // the statistics used to reach back to whenever the reading first ran. Before the
+        // lease, because a provider can answer with its first value as it starts.
         hub.resetStats(reading)
+        lease = hub.activate(reading, rate: .display)
     }
 
     private func deactivate() {
@@ -314,7 +320,7 @@ private struct LiveValuePanel: View {
 
     /// Long-pressing the live value copies it with its unit (R-31).
     private func copy() {
-        guard let sample = hub.sample(descriptor.id) else { return }
+        guard let sample = hub.currentSample(descriptor.id) else { return }
         let text: String
         switch descriptor.kind {
         case .discrete:

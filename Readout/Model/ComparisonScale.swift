@@ -23,11 +23,14 @@ struct ComparisonScale: Sendable, Equatable {
     let span: ClosedRange<Double>
     /// Light spans five orders of magnitude, so its bar is logarithmic.
     let logarithmic: Bool
+    /// A compass bearing ends where it began: 350° is ten degrees from north, not 350.
+    let circular: Bool
 
-    init(references: [Reference], span: ClosedRange<Double>, logarithmic: Bool = false) {
+    init(references: [Reference], span: ClosedRange<Double>, logarithmic: Bool = false, circular: Bool = false) {
         self.references = references
         self.span = span
         self.logarithmic = logarithmic
+        self.circular = circular
     }
 
     /// Where a value sits on the bar, clamped to 0...1.
@@ -57,13 +60,16 @@ struct ComparisonScale: Sendable, Equatable {
     func nearest(to value: Double) -> Reference? {
         guard value.isFinite else { return nil }
         let placed = position(of: value)
-        let closest = references.min {
-            abs(position(of: $0.value) - placed) < abs(position(of: $1.value) - placed)
-        }
-        guard let closest, abs(position(of: closest.value) - placed) <= Self.tolerance else {
+        let closest = references.min { gap(from: $0, to: placed) < gap(from: $1, to: placed) }
+        guard let closest, gap(from: closest, to: placed) <= Self.tolerance else {
             return nil
         }
         return closest
+    }
+
+    private func gap(from reference: Reference, to placed: Double) -> Double {
+        let along = abs(position(of: reference.value) - placed)
+        return circular ? min(along, 1 - along) : along
     }
 
     /// How far along the bar a value may sit from a reference and still be described by it.

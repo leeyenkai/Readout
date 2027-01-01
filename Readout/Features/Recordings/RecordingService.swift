@@ -42,6 +42,9 @@ final class RecordingService {
 
     private let hub: SensorHub
     private let context: ModelContext
+    /// Commits the session to the store. Only tests pass their own, to see what becomes of a
+    /// recording the store refuses.
+    private let commit: @MainActor (ModelContext) throws -> Void
     private var writers: [RecordingTrackWriter] = []
     /// One per reading being recorded, released together when the session stops (R-64).
     private var leases: [SensorLease] = []
@@ -50,7 +53,7 @@ final class RecordingService {
     private var ticksSinceCheckpoint = 0
     /// Fixes between the ones the drawn route keeps. Doubles each time it fills up.
     private var routeStride = 1
-    private var routeFixesSeen = 0
+    private(set) var routeFixesSeen = 0
 
     /// How often the bar's numbers are refreshed and the row buffers are flushed.
     private static let tickInterval: TimeInterval = 0.5
@@ -80,9 +83,11 @@ final class RecordingService {
         store: RecordingStore,
         context: ModelContext,
         settings: AppSettings,
-        isStorePersistent: Bool = true
+        isStorePersistent: Bool = true,
+        commit: @escaping @MainActor (ModelContext) throws -> Void = { try $0.save() }
     ) {
         self.hub = hub
+        self.commit = commit
         self.store = store
         self.context = context
         self.settings = settings
@@ -209,6 +214,8 @@ final class RecordingService {
         let duration = Date.now.timeIntervalSince(startedAt)
         let recorded = tracks.filter { $0.sampleCount > 0 }
         writers = []
+        // Whether there is nothing left for the next launch to recover.
+        var isSettled = true
 
         if recorded.isEmpty {
             // Nothing arrived — a recording stopped within a moment of starting, or every
@@ -219,7 +226,16 @@ final class RecordingService {
                 No samples arrived before the recording stopped, so there was nothing to keep.
                 """))
         } else {
-            save(
+            // The last checkpoint is up to two seconds old. If the save below fails, this is
+            // what the recording is rebuilt from, so it should describe all of it.
+            store.writeCheckpoint(RecordingCheckpoint(
+                identifier: identifier,
+                startedAt: startedAt,
+                duration: duration,
+                rate: rate,
+                tracks: recorded
+            ))
+            isSettled = save(
                 identifier: identifier,
                 startedAt: startedAt,
                 duration: duration,
@@ -227,7 +243,9 @@ final class RecordingService {
                 isInterrupted: interrupted
             )
         }
-        store.removeCheckpoint(for: identifier)
+        if isSettled {
+            store.removeCheckpoint(for: identifier)
+        }
         if let limit {
             report(.init(kind: .stoppedAtLimit, message: limit))
         }
@@ -259,13 +277,19 @@ final class RecordingService {
         }
     }
 
+    /// Adds a finished session to the store, and says whether it got there.
+    ///
+    /// A store that refuses — a full disk, most likely — costs the entry in the list and not
+    /// the recording: its files and checkpoint stay where they are, and `reconcileFiles()`
+    /// adopts them at the next launch. They used to be deleted here, hours of them, for want
+    /// of room to write a few hundred bytes about them.
     private func save(
         identifier: UUID,
         startedAt: Date,
         duration: TimeInterval,
         tracks: [RecordedTrack],
         isInterrupted: Bool
-    ) {
+    ) -> Bool {
         let session = RecordingSession(
             identifier: identifier,
             name: RecordingNaming.sessionName(startedAt: startedAt, readings: tracks.map(\.reading)),
@@ -277,12 +301,17 @@ final class RecordingService {
         )
         context.insert(session)
         do {
-            try context.save()
+            try commit(context)
             lastSaved = SavedRecording(identifier: identifier, name: session.name)
+            return true
         } catch {
             context.delete(session)
-            store.deleteFolder(for: identifier)
-            report(.init(kind: .discarded, message: "This recording could not be saved, so it has been discarded."))
+            report(.init(kind: .notListed, message: """
+                The recording is safe on this iPhone, but Readout could not add it to your \
+                list — usually because storage is full. Free some space, then close and reopen \
+                Readout, and it will appear.
+                """))
+            return false
         }
     }
 
@@ -292,8 +321,9 @@ final class RecordingService {
         // the session started, with a negative `elapsed_s` (R-45).
         guard let startedAt, sample.time >= startedAt else { return }
         guard let writer = writers.first(where: { $0.reading == reading }) else { return }
-        writer.receive(sample)
-        if reading == .coordinates {
+        // A fix the writer turned away is one it already has: a provider replaying its last
+        // one to a newly opened screen. The route should not gain it either.
+        if writer.receive(sample), reading == .coordinates {
             trackRoute(sample, startedAt: startedAt)
         }
     }
@@ -349,8 +379,21 @@ final class RecordingService {
             // Only the open-ended limit depends on the volume, and only it is worth
             // re-reading: another app can fill the disk while a long session runs.
             if limit == .untilStorageRunsOut {
-                availableBytes = store.availableBytes()
+                // One unanswered question is not an answer: taken as one, it swapped the
+                // open-ended limit for a fixed ceiling a long session is already past.
+                availableBytes = store.availableBytes() ?? availableBytes
             }
+        }
+
+        // The fixed limits never look at the disk, so this is how a session under one learns
+        // that something else has filled it. Nothing more would be kept, so it ends here and
+        // says so, rather than counting on to its limit recording nothing.
+        if writers.contains(where: \.hasFailed) {
+            stop(interrupted: false, limit: """
+                This iPhone stopped accepting new data, most likely because storage is full, so \
+                the recording was ended and everything up to then was kept.
+                """)
+            return
         }
 
         if let reason = limit.reasonToStop(
@@ -459,7 +502,7 @@ struct RecordingFailure: Equatable {
         case samplesDropped
         case stoppedAtLimit
         case couldNotStart
-        case discarded
+        case notListed
 
         static func < (lhs: Kind, rhs: Kind) -> Bool { lhs.rawValue < rhs.rawValue }
 
@@ -470,7 +513,7 @@ struct RecordingFailure: Equatable {
             case .samplesDropped: "Some samples are missing"
             case .stoppedAtLimit: "Recording saved"
             case .couldNotStart: "Couldn't start recording"
-            case .discarded: "Recording not saved"
+            case .notListed: "Recording kept, but not listed"
             }
         }
     }

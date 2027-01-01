@@ -243,7 +243,9 @@ struct CalibrationSheet: View {
             .samples(in: Self.averagingWindow)
             .compactMap { $0.value(0) }
             .filter(\.isFinite)
-        guard !values.isEmpty else { return hub.sample(target.reading)?.value(0) }
+        // Empty just after a correction, when the last sample is still on the old scale: a
+        // second tap on Apply corrected from that and doubled the correction.
+        guard !values.isEmpty else { return nil }
         return values.reduce(0, +) / Double(values.count)
     }
 

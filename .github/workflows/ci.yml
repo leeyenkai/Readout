@@ -46,6 +46,11 @@ jobs:
           swift --version
           xcrun simctl list runtimes
 
+      # Before the tests, because it covers what they cannot: the sensor code only runs on a
+      # real iPhone, and this is the one thing in CI that compiles it for one.
+      - name: Check sensor callbacks
+        run: scripts/check-callbacks.py
+
       # Named so the destination below is stable whatever the runner image ships with.
       - name: Create the simulator
         run: |

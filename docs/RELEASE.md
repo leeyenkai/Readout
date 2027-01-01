@@ -26,7 +26,7 @@ onto a release.
 | Screenshots | `docs/screenshots/` — Simulator captures, used in the README. The numbers in them are synthetic |
 | Licence | `LICENSE` (MIT) — anyone may take this and do what they like with it |
 | Contributing | `CONTRIBUTING.md`, and `AGENTS.md` for the full working agreement |
-| CI | `.github/workflows/ci.yml` — builds and runs the test suite on every push |
+| CI | `.github/workflows/ci.yml` — on every push, builds and runs the test suite, and compiles for a device to check the sensor callbacks (`scripts/check-callbacks.py`) |
 | Release IPA | `scripts/build-ipa.sh` — builds an unsigned `.ipa` from a tag, for attaching to the GitHub release (§5) |
 | Warnings | `SWIFT_TREAT_WARNINGS_AS_ERRORS` and `GCC_TREAT_WARNINGS_AS_ERRORS` are on; the tree builds clean |
 | Export compliance | `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO` — the app uses no encryption. It makes no network request of its own; the optional Apple Maps route view has iOS fetch map tiles over the system's own transport (R-81) |
@@ -80,6 +80,17 @@ The Simulator has no sensors: everything Readout shows there comes from `MockSen
 (R-71). None of the following has been confirmed on hardware, and v1.0 in `docs/SPEC.md` §12 is
 not honest until it has:
 
+- [ ] **Allow Motion & Fitness, then close and reopen Readout.** It stays open both times, and
+      steps, cadence, air pressure and relative altitude all show values (R-54, R-70). v0.6.1
+      crashed here.
+- [ ] **Allow the microphone and open the Sound meter.** It shows a level and keeps running
+      (R-34). v0.6.1 would have crashed here too.
+- [ ] **Open the Sound meter during a call, then hang up.** It says "Paused" and comes back by
+      itself within a few seconds (R-34).
+- [ ] **Record Light, lock the phone, unlock it.** The green camera indicator stays off unless
+      something is measuring light (R-64).
+- [ ] **Magnetic field reads 25–65 µT** away from metal, after a figure of eight if it asks.
+- [ ] Record Battery from its own screen for a minute: the recording has about 60 rows (R-38).
 - [ ] Every one of the 19 readings produces a sensible value on a real iPhone.
 - [ ] **The Attitude tool (R-86, R-87).** Hold the phone upright and tap Recentre: the model
       faces you. Tip it forward, roll it, turn on the spot: the model does the same, the right
@@ -156,8 +167,8 @@ From v0.6.0 on, every GitHub release carries an IPA as well as the source. Once 
 tagged and the release exists:
 
 ```bash
-scripts/build-ipa.sh v0.6.1
-gh release upload v0.6.1 build/ipa/Readout-0.6.1-unsigned.ipa
+scripts/build-ipa.sh v0.6.2
+gh release upload v0.6.2 build/ipa/Readout-0.6.2-unsigned.ipa
 ```
 
 The script builds from the tag, not the working tree, and stops if the tag and the app's version

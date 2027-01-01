@@ -26,7 +26,7 @@ struct RecordingSessionView: View {
             // Where a recording logged coordinates, the first thing worth seeing is where it
             // went — a latitude and a longitude as two traces say almost nothing (R-76).
             if !route.isEmpty {
-                RoutePanel(route: route, drawsOn: true)
+                RoutePanel(route: route, positionCount: positionCount, drawsOn: true)
                     .transition(.blurReplace)
             }
 
@@ -124,6 +124,11 @@ struct RecordingSessionView: View {
         series[.coordinates]?.coordinates() ?? []
     }
 
+    /// How many positions were recorded, which for a long journey is more than are drawn.
+    private var positionCount: Int {
+        session.tracks.first { $0.reading == .coordinates }?.sampleCount ?? route.count
+    }
+
     /// Reads the session's CSV files back for the charts. Parsing happens off the main actor
     /// because a long session is tens of thousands of rows.
     private func loadSeries() async {
@@ -203,7 +208,16 @@ private struct TrackPanel: View {
         Chart {
             ForEach(Array(descriptor.channels.enumerated()), id: \.offset) { index, channel in
                 let presentation = channel.unit.presentation(units)
-                ForEach(series.points(channel: index)) { point in
+                let points = series.points(channel: index)
+                // A line through one point is nothing at all.
+                if points.count == 1, let only = points.first {
+                    PointMark(
+                        x: .value("Seconds", only.elapsed),
+                        y: .value(channel.name, presentation.convert(only.value))
+                    )
+                    .foregroundStyle(channel.axis?.colour ?? accent)
+                }
+                ForEach(points) { point in
                     LineMark(
                         x: .value("Seconds", point.elapsed),
                         y: .value(channel.name, presentation.convert(point.value)),
@@ -273,6 +287,12 @@ private struct TrackPanel: View {
         guard let value else {
             return StatColumn(label: label, text: "—", spoken: "no value recorded")
         }
+        // To the one decimal an angle gets, a position is good to eleven kilometres, and all
+        // three figures read the same.
+        guard descriptor.kind != .coordinates else {
+            let text = "\(ValueFormatting.decimal(value, digits: 5))°"
+            return StatColumn(label: label, text: text, spoken: text)
+        }
         let formatted = ValueFormatting.format(value, unit: channel.unit, units: units)
         return StatColumn(label: label, text: formatted.text, spoken: formatted.spoken)
     }
@@ -300,7 +320,10 @@ extension TrackPanel: @MainActor AXChartDescriptorRepresentable {
         let floor = lowest <= highest ? lowest : 0
         let ceiling = highest > floor ? highest : floor + 1
         let digits = digits
+        let symbol = descriptor.channels.first?.unit.presentation(units).symbol ?? ""
 
+        // `@Sendable` because VoiceOver keeps these two closures and calls them when it likes,
+        // with no promise about the thread.
         return AXChartDescriptor(
             title: descriptor.name,
             summary: descriptor.estimateNote,
@@ -308,14 +331,13 @@ extension TrackPanel: @MainActor AXChartDescriptorRepresentable {
                 title: "Seconds into the recording",
                 range: 0...(longest > 0 ? longest : 1),
                 gridlinePositions: []
-            ) { "\(ValueFormatting.decimal($0, digits: 0)) seconds" },
+            ) { @Sendable in "\(ValueFormatting.decimal($0, digits: 0)) seconds" },
             yAxis: AXNumericDataAxisDescriptor(
                 title: descriptor.name,
                 range: floor...ceiling,
                 gridlinePositions: []
-            ) { value in
-                let symbol = descriptor.channels.first?.unit.presentation(units).symbol ?? ""
-                return "\(ValueFormatting.decimal(value, digits: digits)) \(symbol)"
+            ) { @Sendable value in
+                "\(ValueFormatting.decimal(value, digits: digits)) \(symbol)"
             },
             series: seriesDescriptors
         )

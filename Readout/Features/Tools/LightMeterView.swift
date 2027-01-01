@@ -92,7 +92,26 @@ struct LightMeterView: View {
     private var interruption: String? { hub.stalledReason(.light) }
 
     private var lux: Double? {
-        frozen ?? (interruption == nil ? hub.sample(.light)?.value(0) : nil)
+        frozen ?? liveLux
+    }
+
+    /// Nothing until this camera has metered: the last sample is from an earlier visit, or from
+    /// the other camera.
+    private var liveLux: Double? {
+        #if !targetEnvironment(simulator)
+        guard hub.light.isMetering else { return nil }
+        #endif
+        return hub.currentSample(.light)?.value(0)
+    }
+
+    /// What the preview panel says while there is nothing in it. The Simulator has no camera to
+    /// meter with, and its reading comes from the synthetic source (R-71).
+    private var emptyPreviewText: String {
+        #if targetEnvironment(simulator)
+        "No camera preview on this device"
+        #else
+        interruption == nil ? "Starting the camera…" : "The camera is paused"
+        #endif
     }
 
     private var reading: some View {
@@ -136,10 +155,8 @@ struct LightMeterView: View {
         .frame(height: 230)
         .overlay {
             if !hub.light.isMetering {
-                // An empty black panel looks broken. It is what the Simulator shows, which
-                // has no camera to meter with — the reading above comes from the synthetic
-                // source there (R-71).
-                Label("No camera preview on this device", systemImage: "camera.metering.unknown")
+                // An empty black panel looks broken.
+                Label(emptyPreviewText, systemImage: "camera.metering.unknown")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -183,9 +200,10 @@ struct LightMeterView: View {
             InstrumentControls {
                 Button(frozen == nil ? "Hold" : "Release", systemImage: frozen == nil ? "pause.fill" : "play.fill") {
                     withReadoutAnimation {
-                        frozen = frozen == nil ? hub.sample(.light)?.value(0) : nil
+                        frozen = frozen == nil ? liveLux : nil
                     }
                 }
+                .disabled(lux == nil)
                 .contentTransition(.symbolEffect(.replace))
                 .accessibilityHint(frozen == nil ? "Freezes the reading" : "Lets the reading follow the camera again")
 
@@ -273,7 +291,11 @@ struct CameraPreview: UIViewRepresentable {
     }
 
     func updateUIView(_ view: PreviewView, context: Context) {
-        view.previewLayer.session = session
+        // Only a different one: this runs on every redraw, while the camera's own queue may be
+        // part way through configuring the session.
+        if view.previewLayer.session !== session {
+            view.previewLayer.session = session
+        }
         view.onTap = onTap
     }
 

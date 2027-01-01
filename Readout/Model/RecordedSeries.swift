@@ -42,7 +42,10 @@ struct RecordedSeries: Sendable, Equatable {
         var isFirstLine = true
         let newline = UInt8(ascii: "\n")
 
-        while let block = try? handle.read(upToCount: 64 * 1_024), !block.isEmpty {
+        // Each block is let go before the next is read. They are autoreleased, and a recording
+        // can be hundreds of megabytes: kept until the end, that is enough for iOS to stop the
+        // app for the memory it is using.
+        while let block = autoreleasepool(invoking: { try? handle.read(upToCount: 64 * 1_024) }), !block.isEmpty {
             remainder.append(block)
             while let end = remainder.firstIndex(of: newline) {
                 let line = remainder[remainder.startIndex..<end]

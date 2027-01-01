@@ -10,7 +10,21 @@ final class LocationProvider: NSObject, SensorProvider {
     var output: ((ReadingID, SensorSample) -> Void)?
 
     /// Set from Settings; magnetic north needs no location permission (SPEC §3, reading 5).
-    var usesTrueNorth = true
+    var usesTrueNorth = true {
+        didSet {
+            guard usesTrueNorth != oldValue, active.contains(.heading) else { return }
+            updateLocationUpdates()
+            // The next heading only comes once the phone has turned a degree, so on a table
+            // the switch looked as if it had done nothing.
+            if let lastHeading { publish(lastHeading, at: .now) }
+        }
+    }
+
+    /// How far true north is from magnetic north here, or nothing until both are known.
+    var declination: Double? {
+        guard let lastHeading, lastHeading.trueHeading >= 0 else { return nil }
+        return CompassMaths.drift(from: lastHeading.magneticHeading, to: lastHeading.trueHeading)
+    }
 
     /// Called when iOS reports a new authorisation state. Set by `SensorHub`, which uses it
     /// to start the readings that were already leased but waiting on the answer (R-54).
@@ -77,16 +91,30 @@ final class LocationProvider: NSObject, SensorProvider {
 
     func start(_ reading: ReadingID, rate: ActivationRate) {
         guard isSupported(reading) else { return }
+        let wasActive = active.contains(reading)
         active.insert(reading)
         if reading == .heading {
             manager.startUpdatingHeading()
         }
-        if reading != .heading || usesTrueNorth {
-            manager.startUpdatingLocation()
-        }
+        updateLocationUpdates()
         // Replay the last fix so a freshly opened view is not blank.
         if let lastLocation { publish(lastLocation) }
-        if let lastHeading { publish(lastHeading) }
+        // While headings are arriving the last one is still where the phone points: another is
+        // only sent once it has turned a degree. Dated now, so that a recording started on a
+        // phone lying still has a heading in it. One from before a stop keeps its own date.
+        if let lastHeading, reading == .heading {
+            publish(lastHeading, at: wasActive ? .now : lastHeading.timestamp)
+        }
+    }
+
+    /// Location runs for its own readings and for a heading measured from true north, and for
+    /// nothing else.
+    private func updateLocationUpdates() {
+        if active.contains(where: { $0 != .heading || usesTrueNorth }) {
+            manager.startUpdatingLocation()
+        } else {
+            manager.stopUpdatingLocation()
+        }
     }
 
     func stop(_ reading: ReadingID) {
@@ -94,9 +122,7 @@ final class LocationProvider: NSObject, SensorProvider {
         if reading == .heading {
             manager.stopUpdatingHeading()
         }
-        if active.isEmpty {
-            manager.stopUpdatingLocation()
-        }
+        updateLocationUpdates()
     }
 
     /// Asks for When In Use and returns once the user has answered.
@@ -160,9 +186,10 @@ final class LocationProvider: NSObject, SensorProvider {
         lastLocation = location
         let time = location.timestamp
         if active.contains(.coordinates) {
+            let isValid = location.horizontalAccuracy >= 0
             output?(.coordinates, SensorSample(
                 time: time,
-                values: [location.coordinate.latitude, location.coordinate.longitude]
+                values: isValid ? [location.coordinate.latitude, location.coordinate.longitude] : [.nan, .nan]
             ))
         }
         // Core Location marks a figure it cannot give with a negative accuracy or value. Those
@@ -196,20 +223,20 @@ final class LocationProvider: NSObject, SensorProvider {
         if active.contains(.locationAccuracy) {
             output?(.locationAccuracy, SensorSample(
                 time: time,
-                values: [location.horizontalAccuracy, location.verticalAccuracy]
+                values: [location.horizontalAccuracy, location.verticalAccuracy].map { $0 >= 0 ? $0 : .nan }
             ))
         }
     }
 
-    private func publish(_ heading: CLHeading) {
+    private func publish(_ heading: CLHeading, at time: Date) {
         lastHeading = heading
         headingAccuracy = heading.headingAccuracy
         let degrees = usesTrueNorth && heading.trueHeading >= 0 ? heading.trueHeading : heading.magneticHeading
         guard active.contains(.heading) else { return }
         output?(.heading, SensorSample(
-            time: heading.timestamp,
+            time: time,
             values: [degrees],
-            note: usesTrueNorth && heading.trueHeading >= 0 ? "True north" : "Magnetic north"
+            note: usesTrueNorth && heading.trueHeading >= 0 ? CompassMaths.trueNorth : CompassMaths.magneticNorth
         ))
     }
 
@@ -237,7 +264,7 @@ extension LocationProvider: @preconcurrency CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
-        publish(newHeading)
+        publish(newHeading, at: newHeading.timestamp)
     }
 
     func locationManagerShouldDisplayHeadingCalibration(_ manager: CLLocationManager) -> Bool {

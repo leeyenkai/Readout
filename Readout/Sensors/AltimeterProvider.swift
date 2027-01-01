@@ -35,12 +35,14 @@ final class AltimeterProvider: SensorProvider {
     }
 
     private func publish(_ data: CMAltitudeData) {
+        let time = SensorClock.date(timestamp: data.timestamp)
         if active.contains(.airPressure) {
             // Core Motion reports kilopascal; the spec shows hectopascal.
-            output?(.airPressure, SensorSample(values: [data.pressure.doubleValue * 10]))
+            output?(.airPressure, SensorSample(time: time, values: [data.pressure.doubleValue * 10]))
         }
         if active.contains(.relativeAltitude) {
             output?(.relativeAltitude, SensorSample(
+                time: time,
                 values: [data.relativeAltitude.doubleValue],
                 note: "Since this reading started"
             ))

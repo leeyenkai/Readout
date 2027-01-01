@@ -29,7 +29,8 @@ struct ReadingChartPanel: View {
             Chart {
                 ForEach(Array(descriptor.channels.enumerated()), id: \.offset) { index, channel in
                     if !hiddenChannels.contains(index) {
-                        ForEach(points(channel: index, from: source), id: \.time) { point in
+                        let points = points(channel: index, from: source)
+                        ForEach(points, id: \.time) { point in
                             LineMark(
                                 x: .value("Time", point.time),
                                 y: .value(channel.name, point.value),
@@ -38,6 +39,11 @@ struct ReadingChartPanel: View {
                             .foregroundStyle(channel.axis?.colour ?? accent)
                             .lineStyle(StrokeStyle(lineWidth: 2, dash: channel.axis?.dash ?? []))
                             .interpolationMethod(.monotone)
+                        }
+                        // A line through one point is nothing at all.
+                        if points.count == 1, let only = points.first {
+                            PointMark(x: .value("Time", only.time), y: .value(channel.name, only.value))
+                                .foregroundStyle(channel.axis?.colour ?? accent)
                         }
                     }
                 }
@@ -215,15 +221,17 @@ struct ReadingChartPanel: View {
         ]
     }
 
-    private func points(channel: Int, from source: [SensorSample]) -> [ChartPoint] {
+    private func points(channel: Int, from source: [SensorSample]) -> [ChartThinning.Point] {
         let unit = descriptor.channels[channel].unit
         let presentation = unit.presentation(units)
-        return source.compactMap { sample in
+        let all: [ChartThinning.Point] = source.compactMap { sample in
             // A missing value — no course while standing still — is published as NaN, which a
             // line mark cannot draw (R-45).
             guard let value = sample.value(channel), value.isFinite else { return nil }
-            return ChartPoint(time: sample.time, value: presentation.convert(value))
+            return ChartThinning.Point(time: sample.time, value: presentation.convert(value))
         }
+        guard window != .tenSeconds else { return all }
+        return ChartThinning.envelope(all, slice: window.duration / 150)
     }
 
     private var digits: Int {
@@ -235,12 +243,6 @@ struct ReadingChartPanel: View {
     private func secondsAgo(_ sample: SensorSample, from latest: Date) -> Double {
         latest.timeIntervalSince(sample.time)
     }
-}
-
-private struct ChartPoint: Identifiable {
-    let time: Date
-    let value: Double
-    var id: Date { time }
 }
 
 enum ChartWindow: String, CaseIterable, Identifiable {
@@ -293,7 +295,10 @@ extension ReadingChartPanel: @MainActor AXChartDescriptorRepresentable {
         let floor = lowest <= highest ? lowest : 0
         let ceiling = highest > floor ? highest : floor + 1
         let digits = digits
+        let symbol = presentation?.symbol ?? ""
 
+        // `@Sendable` because VoiceOver keeps these two closures and calls them when it likes,
+        // with no promise about the thread.
         return AXChartDescriptor(
             title: "\(descriptor.name), last \(window.title)",
             summary: descriptor.estimateNote,
@@ -301,13 +306,13 @@ extension ReadingChartPanel: @MainActor AXChartDescriptorRepresentable {
                 title: "Seconds ago",
                 range: -window.duration...0,
                 gridlinePositions: []
-            ) { "\(ValueFormatting.decimal(-$0, digits: 1)) seconds ago" },
+            ) { @Sendable in "\(ValueFormatting.decimal(-$0, digits: 1)) seconds ago" },
             yAxis: AXNumericDataAxisDescriptor(
                 title: descriptor.name,
                 range: floor...ceiling,
                 gridlinePositions: []
-            ) { value in
-                "\(ValueFormatting.decimal(value, digits: digits)) \(presentation?.symbol ?? "")"
+            ) { @Sendable value in
+                "\(ValueFormatting.decimal(value, digits: digits)) \(symbol)"
             },
             series: series
         )

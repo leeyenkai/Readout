@@ -9,6 +9,9 @@ struct SpiritLevelView: View {
 
     @State private var lease: SensorLease?
     @State private var frozen: Vector3?
+    /// Level as the haptic counts it: reached at 0.3° and not lost again until 0.5°, or a hand
+    /// hovering at the line set it off over and over.
+    @State private var hasReachedLevel = false
     @Namespace private var bubbleSpace
 
     private var isHeld: Bool { frozen != nil }
@@ -61,7 +64,10 @@ struct SpiritLevelView: View {
             hub.release(lease)
             lease = nil
         }
-        .sensoryFeedback(trigger: gravity.map(isLevel) ?? false) { _, level in
+        .onChange(of: gravity) { _, gravity in
+            hasReachedLevel = gravity.map { isLevel($0, within: hasReachedLevel ? 0.5 : 0.3) } ?? false
+        }
+        .sensoryFeedback(trigger: hasReachedLevel) { _, level in
             // A tap as the level reaches 0° (R-51).
             settings.hapticsEnabled && level ? .impact(weight: .light) : nil
         }
@@ -78,12 +84,14 @@ struct SpiritLevelView: View {
         return CGSize(width: offset.x, height: offset.y)
     }
 
-    private func isLevel(_ gravity: Vector3) -> Bool {
+    private func isLevel(_ gravity: Vector3) -> Bool { isLevel(gravity, within: 0.3) }
+
+    private func isLevel(_ gravity: Vector3, within tolerance: Double) -> Bool {
         if LevelMaths.isSurfaceMode(gravity: gravity) {
             let angles = settings.levelZero.surfaceAngles(gravity: gravity)
-            return abs(angles.x) < 0.3 && abs(angles.y) < 0.3
+            return abs(angles.x) < tolerance && abs(angles.y) < tolerance
         }
-        return abs(settings.levelZero.edgeAngle(gravity: gravity)) < 0.3
+        return abs(settings.levelZero.edgeAngle(gravity: gravity)) < tolerance
     }
 
     private func isZeroed(_ gravity: Vector3, isSurface: Bool) -> Bool {

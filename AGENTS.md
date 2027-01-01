@@ -54,7 +54,8 @@ Readout/
 ├── docs/RELEASE.md         What is done for release, and the on-device checklist
 ├── docs/screenshots/       Simulator captures shown in the README
 ├── docs/assets/            The icon and social preview image the README and GitHub use
-├── scripts/                build-ipa.sh (the release IPA), screenshots.sh and other tooling
+├── scripts/                check-callbacks.py (run by CI), build-ipa.sh (the release IPA),
+│                           screenshots.sh and other tooling
 ├── Config/Info.plist       The one Info.plist key Xcode's generator cannot produce:
 │                           UIBackgroundModes. Generated keys are merged on top of it
 ├── Readout/                App target
@@ -95,6 +96,12 @@ Readout/
 4. **`@MainActor` for anything observable.** Framework callbacks arrive off the main actor;
    hop with `MainActor.assumeIsolated` in a `nonisolated` delegate method, or `Task { @MainActor in }`.
    Keep `@Observable` state main-actor-isolated.
+   - **A closure written in a `@MainActor` type belongs to the main actor, and crashes on a real
+     iPhone if a framework calls it on another thread.** It compiles cleanly and the Simulator
+     never shows it. Mark the closure `@Sendable`, or build it in a `nonisolated` function, and
+     hop from inside — `MainActor.assumeIsolated` within it is too late. Only callbacks a
+     framework is told to deliver to `.main` are exempt. Run `scripts/check-callbacks.py` after
+     touching anything in `Sensors/`.
 5. **Pure logic stays pure.** Unit conversion, dB/lux maths, statistics and formatting go in
    `Model/` as free functions or value types, so `ReadoutTests` can cover them without hardware.
 6. **Availability before display.** Check hardware and permission state and hide or gate the

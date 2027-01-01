@@ -110,7 +110,7 @@ enum ReadingCatalog {
             tile: .magnitude(label: "Strength"),
             explainer: Explainer(
                 what: "The magnetometer measures magnetic field strength in microtesla. Most of what it sees is the Earth's own field, which is why it doubles as a compass — but any magnet or motor nearby will swamp it.",
-                precision: "Raw, uncalibrated readings from the magnetometer, including whatever the phone's own electronics contribute. The Earth's field is about 25–65 µT depending on where you are.",
+                precision: "Core Motion takes out the phone's own magnetism, which it works out as the phone moves — so it may ask for a figure of eight first, and settles again after a strong magnet has been close. The Earth's field is about 25–65 µT depending on where you are.",
                 tryThis: "Wave a fridge magnet past the top of the phone and watch the total jump into the hundreds."
             ),
             comparisons: ComparisonScale(
@@ -147,7 +147,8 @@ enum ReadingCatalog {
                     .init(180, "South"),
                     .init(270, "West"),
                 ],
-                span: 0...360
+                span: 0...360,
+                circular: true
             ),
             recordingCadence: .free
         ),
@@ -358,7 +359,8 @@ enum ReadingCatalog {
                     .init(180, "South"),
                     .init(270, "West"),
                 ],
-                span: 0...360
+                span: 0...360,
+                circular: true
             ),
             recordingCadence: .free
         ),

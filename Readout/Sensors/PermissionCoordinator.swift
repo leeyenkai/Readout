@@ -110,12 +110,16 @@ final class PermissionCoordinator {
 
     /// There is no explicit request API for Motion & Fitness: asking the pedometer for data
     /// is what triggers the system prompt.
+    ///
+    /// Core Motion answers on a queue of its own. `@Sendable` is what keeps the closure off
+    /// the main actor; without it Swift isolates it like the class around it, checks the
+    /// queue as it is called, and stops the app the moment the prompt is answered.
     private func requestMotionFitness() async {
         guard CMPedometer.isStepCountingAvailable() else { return }
         let end = Date.now
         let start = end.addingTimeInterval(-60)
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            pedometer.queryPedometerData(from: start, to: end) { _, _ in
+            pedometer.queryPedometerData(from: start, to: end) { @Sendable _, _ in
                 continuation.resume()
             }
         }

@@ -20,6 +20,8 @@ final class LightProvider: SensorProvider {
     var position: AVCaptureDevice.Position = .back {
         didSet {
             guard position != oldValue, isRunning else { return }
+            // Until the other camera has metered, there is no figure from it to show.
+            isMetering = false
             source.stop()
             source.start(position: position)
         }
@@ -141,7 +143,7 @@ private final class CameraLightSource: @unchecked Sendable {
 
     func start(position: AVCaptureDevice.Position) {
         queue.async { [self] in
-            guard !session.isRunning else { return }
+            if session.isRunning { session.stopRunning() }
             guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
                   let input = try? AVCaptureDeviceInput(device: device) else { return }
 
@@ -168,7 +170,11 @@ private final class CameraLightSource: @unchecked Sendable {
         queue.async { [self] in
             timer?.cancel()
             timer = nil
-            if session.isRunning { session.stopRunning() }
+            // Asked even when the session says it is not running. One that iOS has interrupted
+            // says so too, and unless it is told to stop it starts again by itself when the
+            // interruption ends — the camera on, and its indicator lit, with nobody using it
+            // (R-58, R-64).
+            session.stopRunning()
             device = nil
         }
     }

@@ -61,6 +61,18 @@ struct CompassToolView: View {
             guard let new else { return }
             dialAngle = CompassMaths.unwrapped(previous: dialAngle, next: new)
         }
+        .onChange(of: hub.sample(.heading)?.note) { old, new in
+            // The dial has started measuring from the other north. The locked direction is
+            // still where it was, so its number moves with the dial's; not knowing by how
+            // much, the lock goes rather than reporting a turn nobody made.
+            guard let bearing = lockedBearing, let old, let new else { return }
+            lockedBearing = CompassMaths.bearing(
+                bearing,
+                from: old,
+                to: new,
+                declination: hub.location.declination
+            )
+        }
         .sensoryFeedback(trigger: cardinalCrossing) { _, crossing in
             // A tap as the dial crosses N, E, S or W, and only then (R-51).
             settings.hapticsEnabled && crossing != nil ? .selection : nil

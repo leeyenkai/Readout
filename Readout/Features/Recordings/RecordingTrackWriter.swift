@@ -54,14 +54,16 @@ final class RecordingTrackWriter {
 
     var sampleCount: Int { builder.sampleCount }
 
-    /// Keeps a sample if it lands on the chosen rate's grid (R-39).
-    func receive(_ sample: SensorSample) {
-        guard gate.accepts(sample.time) else { return }
+    /// Keeps a sample if it lands on the chosen rate's grid (R-39), and says whether it did.
+    @discardableResult
+    func receive(_ sample: SensorSample) -> Bool {
+        guard gate.accepts(sample.time) else { return false }
         pending.append(sample)
         buffer += table.row(sample) + "\n"
         if buffer.utf8.count >= Self.bufferLimit {
             flush()
         }
+        return true
     }
 
     func flush() {
@@ -79,6 +81,9 @@ final class RecordingTrackWriter {
         } catch {
             hasFailed = true
             droppedSamples += samples.count
+            // A full disk can take part of a block. Cut back to the last whole row, or the
+            // next one written would be joined to the end of half of this one.
+            try? handle.truncate(atOffset: UInt64(byteCount))
         }
     }
 

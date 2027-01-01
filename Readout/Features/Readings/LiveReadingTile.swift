@@ -13,11 +13,12 @@ struct LiveReadingTile: View {
     @Environment(SensorHub.self) private var hub
 
     var body: some View {
+        let sample = hub.currentSample(descriptor.id)
         ReadingTile(
             descriptor: descriptor,
             availability: hub.availability(descriptor.id),
-            sample: hub.sample(descriptor.id),
-            trail: hub.trail(descriptor.id),
+            sample: sample,
+            trail: sample == nil ? [] : hub.trail(descriptor.id),
             units: units,
             isDimmed: isDimmed
         )

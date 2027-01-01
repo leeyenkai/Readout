@@ -101,10 +101,11 @@ struct AttitudeMathsTests {
         #expect(abs(push.y) < 0.001 && abs(push.z) < 0.001)
     }
 
-    @Test("The device-motion stream runs at the faster of the two readings that share it")
+    @Test("The device-motion stream runs at the fastest of the readings that share it")
     func sharedMotionRate() {
         #expect(MotionProvider.deviceMotionInterval(for: [:]) == nil)
-        #expect(MotionProvider.deviceMotionInterval(for: [.magneticField: .display]) == nil)
+        #expect(MotionProvider.deviceMotionInterval(for: [.rotationRate: .display]) == nil, "the gyroscope has its own stream")
+        #expect(MotionProvider.deviceMotionInterval(for: [.magneticField: .display]) == ActivationRate.display.interval)
         let both: [ReadingID: ActivationRate] = [.acceleration: .fast, .orientation: .standard]
         #expect(MotionProvider.deviceMotionInterval(for: both) == ActivationRate.fast.interval)
         let display: [ReadingID: ActivationRate] = [.acceleration: .standard, .orientation: .display]

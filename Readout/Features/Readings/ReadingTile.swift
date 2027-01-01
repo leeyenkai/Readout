@@ -113,7 +113,7 @@ struct ReadingTile: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-        } else if descriptor.activation == .onDemand {
+        } else if descriptor.activation == .onDemand, availability != .live {
             // The camera, microphone and proximity sensor never run just because the
             // grid is open (R-19).
             TileState(symbol: "hand.tap", text: "Tap to measure")
@@ -174,7 +174,7 @@ struct ReadingTile: View {
             if let sample, let formatted = formattedValue(sample) {
                 formatted.spoken
             } else {
-                descriptor.activation == .onDemand ? "Tap to measure" : "Waiting for a reading"
+                descriptor.activation == .onDemand && availability != .live ? "Tap to measure" : "Waiting for a reading"
             }
         }
     }

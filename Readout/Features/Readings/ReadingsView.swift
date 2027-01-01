@@ -90,6 +90,11 @@ struct ReadingsView: View {
                 }
             }
             .motion(.readoutSnappy, value: isEditing)
+            // On the grid rather than a tile: the tile that was pressed is replaced by its
+            // editing form at that very moment, and took its haptic with it.
+            .sensoryFeedback(.impact(weight: .medium), trigger: isEditing) { _, editing in
+                editing && settings.hapticsEnabled
+            }
             .themedSurface()
         }
     }
@@ -158,7 +163,7 @@ struct ReadingsView: View {
                 }
             .dropDestination(for: ReadingID.self) { dropped, _ in
                 guard let moved = dropped.first else { return false }
-                withReadoutAnimation { settings.move(moved, before: descriptor.id) }
+                withReadoutAnimation { settings.move(moved, onto: descriptor.id) }
                 return true
             }
             // VoiceOver cannot drag, so the same reordering is reachable as actions.
@@ -181,9 +186,6 @@ struct ReadingsView: View {
                     withReadoutAnimation { isEditing = true }
                 }
             )
-            .sensoryFeedback(.impact(weight: .medium), trigger: isEditing) { _, editing in
-                editing && settings.hapticsEnabled
-            }
         }
     }
 

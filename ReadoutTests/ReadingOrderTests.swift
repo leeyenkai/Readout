@@ -81,4 +81,20 @@ struct ReadingOrderTests {
         #expect(!settings.isHidden(.heading))
         #expect(settings.ordered(motion).count == motion.count)
     }
+
+    @Test("A tile dropped on a later one takes its place, last place included")
+    func dropForwards() throws {
+        let settings = makeSettings()
+        let original = motion.map(\.id)
+        settings.move(original[0], onto: original[1])
+        #expect(settings.ordered(motion).map(\.id).prefix(2) == [original[1], original[0]])
+
+        settings.resetOrder()
+        let last = try #require(original.last)
+        settings.move(original[0], onto: last)
+        #expect(settings.ordered(motion).map(\.id) == Array(original.dropFirst()) + [original[0]])
+
+        settings.move(original[0], onto: original[1])
+        #expect(settings.ordered(motion).map(\.id) == original, "and back again")
+    }
 }

@@ -127,6 +127,12 @@ final class SensorHub {
         if held.isEmpty {
             running[lease.reading]?.stop(lease.reading)
             running[lease.reading] = nil
+            // The front camera is the Light meter's own choice and ends with the last thing
+            // using it. Left selected, the Light reading and its calibration quietly metered
+            // from the wrong side of the phone (R-67).
+            if lease.reading == .light {
+                light.position = .back
+            }
         } else {
             startIfNeeded(lease.reading)
         }
@@ -248,6 +254,15 @@ final class SensorHub {
 
     func sample(_ reading: ReadingID) -> SensorSample? {
         cells[reading]?.sample
+    }
+
+    /// The sample to show as the present value: none while iOS has the sensor, and none from a
+    /// tap-to-measure reading that is not running, whose last figure is a measurement of some
+    /// other moment (P-2, R-19).
+    func currentSample(_ reading: ReadingID) -> SensorSample? {
+        guard stalledReason(reading) == nil else { return nil }
+        if ReadingCatalog.descriptor(reading).activation == .onDemand, !isActive(reading) { return nil }
+        return sample(reading)
     }
 
     /// The gravity vector the spirit level works from (R-32). On an iPhone this is Core
