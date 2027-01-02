@@ -111,6 +111,8 @@ struct SampleRateGateTests {
             .heading, .airPressure, .relativeAltitude,
             .coordinates, .gpsAltitude, .speed, .course, .locationAccuracy,
             .activity, .cadence,
+            // Worked out from the altimeter and from fixes, so they come when those do.
+            .verticalSpeed, .oxygen, .airTemperature, .sun,
         ]
         for descriptor in ReadingCatalog.all {
             let expected: RecordingCadence

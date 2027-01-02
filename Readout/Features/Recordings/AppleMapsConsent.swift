@@ -3,7 +3,7 @@ import SwiftUI
 extension View {
     /// The one dialog that turns Apple Maps on, wherever it is turned on from (R-81).
     ///
-    /// The route panel asked first; the switch in Settings simply flipped. Turning on the only
+    /// The journey card asked first; the switch in Settings simply flipped. Turning on the only
     /// thing in Readout that uses the network should say so whichever way it is reached.
     func appleMapsConsent(isPresented: Binding<Bool>) -> some View {
         modifier(AppleMapsConsent(isPresented: isPresented))

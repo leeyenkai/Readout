@@ -22,9 +22,9 @@ enum SensorPermission: String, CaseIterable, Identifiable, Sendable {
     var why: String {
         switch self {
         case .motionFitness:
-            "The barometer and step counter live behind Motion & Fitness access. Readout uses them for pressure, altitude change and your pace."
+            "The barometer and step counter live behind Motion & Fitness access. Readout uses them for pressure, climbing, air temperature and your pace."
         case .locationWhenInUse:
-            "Your location is needed for coordinates, speed, course and for pointing the compass at true north. It never leaves the phone."
+            "Your location is needed for coordinates, height, speed, air temperature on a climb, and for pointing the compass at true north. It never leaves the phone."
         case .microphone:
             "Readout reads the microphone's level to show how loud it is. No audio is recorded or saved."
         case .camera:
@@ -120,12 +120,16 @@ struct ReadingDescriptor: Sendable, Identifiable {
     let channels: [ReadingChannel]
     let kind: ReadingKind
     let activation: ReadingActivation
-    let permission: SensorPermission?
+    /// Every permission it needs, in the order they are asked for. Most need one or none.
+    let permissions: [SensorPermission]
     let tile: TileSummary
     let explainer: Explainer
     let comparisons: ComparisonScale?
     /// Set when the figure is an estimate rather than a sensor reading (R-10, R-66).
     let estimateNote: String?
+    /// What a tile says while the sensors are running but there is no figure yet, where
+    /// "—" would leave somebody wondering what it is waiting for.
+    let pendingNote: String?
     /// Whether a recording can drive this reading faster than its default rate (R-39).
     let recordingCadence: RecordingCadence
     /// The stem of this reading's CSV column names and file name. Defaults to the
@@ -142,11 +146,12 @@ struct ReadingDescriptor: Sendable, Identifiable {
         channels: [ReadingChannel],
         kind: ReadingKind = .continuous,
         activation: ReadingActivation = .whileVisible,
-        permission: SensorPermission? = nil,
+        permissions: [SensorPermission] = [],
         tile: TileSummary = .channel(0),
         explainer: Explainer,
         comparisons: ComparisonScale? = nil,
         estimateNote: String? = nil,
+        pendingNote: String? = nil,
         recordingCadence: RecordingCadence = .capped,
         csvPrefix: String? = nil
     ) {
@@ -158,11 +163,12 @@ struct ReadingDescriptor: Sendable, Identifiable {
         self.channels = channels
         self.kind = kind
         self.activation = activation
-        self.permission = permission
+        self.permissions = permissions
         self.tile = tile
         self.explainer = explainer
         self.comparisons = comparisons
         self.estimateNote = estimateNote
+        self.pendingNote = pendingNote
         self.recordingCadence = recordingCadence
         self.csvPrefix = csvPrefix ?? Self.snakeCased(id.rawValue)
     }
@@ -185,6 +191,21 @@ struct ReadingDescriptor: Sendable, Identifiable {
     }
 
     var isMultiAxis: Bool { channels.count > 1 && channels.allSatisfy { $0.axis != nil } }
+
+    /// The channels one chart can hold. Axes share a unit and have colours of their own; the
+    /// sun's height and its direction, or steps and kilometres, share neither, and drawn
+    /// together were two lines nobody could tell apart on a scale that suited one of them.
+    var chartedChannels: [Int] {
+        if isMultiAxis { return Array(channels.indices) }
+        if case .channel(let index) = tile, channels.indices.contains(index) { return [index] }
+        return channels.isEmpty ? [] : [0]
+    }
+
+    /// Says which of its values a chart is of, where it is not all of them.
+    var chartCaption: String? {
+        guard channels.count > 1, chartedChannels.count == 1 else { return nil }
+        return channels[chartedChannels[0]].name
+    }
 
     /// Each channel's wrap, in channel order, for the statistics that summarise it.
     var channelWraps: [AngleWrap?] { channels.map(\.wrap) }

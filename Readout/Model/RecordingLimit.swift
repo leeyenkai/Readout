@@ -97,6 +97,27 @@ enum RecordingLimit: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
+    /// What New Recording says about it, to somebody setting off on a journey.
+    var startNote: String {
+        switch self {
+        case .twoHours, .sixHours, .twelveHours:
+            "Recordings stop by themselves after \(title). For a longer trip, raise the limit in Settings first."
+        case .untilStorageRunsOut:
+            "Recordings have no time limit. They stop by themselves only if this iPhone is nearly out of storage."
+        }
+    }
+
+    /// What a running recording says about it.
+    var runningNote: String {
+        switch self {
+        case .twoHours, .sixHours, .twelveHours:
+            let size = byteCeiling(availableBytes: nil).formatted(.byteCount(style: .file))
+            return "Stops and saves by itself at \(title) or \(size), whichever comes first."
+        case .untilStorageRunsOut:
+            return "No time limit. Stops and saves by itself if this iPhone is nearly out of storage."
+        }
+    }
+
     /// How full a running session is against whichever limit it will reach first, 0 to 1, so
     /// the recording bar can warn before it gets there (Q-4).
     func fraction(elapsed: TimeInterval, byteCount: Int, availableBytes: Int64?) -> Double {
@@ -118,11 +139,11 @@ enum RecordingLimit: String, CaseIterable, Identifiable, Codable, Sendable {
                     """
             case .twoHours, .sixHours, .twelveHours:
                 let size = byteCeiling(availableBytes: nil).formatted(.byteCount(style: .file))
-                return "This recording reached Readout's \(size) limit and was saved there."
+                return "This recording reached its limit of \(size), so it was stopped and saved."
             }
         }
         if let duration, elapsed >= duration {
-            return "This recording reached Readout's \(title) limit and was saved there."
+            return "This recording reached its limit of \(title), so it was stopped and saved."
         }
         return nil
     }

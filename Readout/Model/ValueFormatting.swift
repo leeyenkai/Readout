@@ -7,10 +7,16 @@ struct ValueFormatting {
         var text: String
         var symbol: String
         /// Number and unit together, for copying and VoiceOver.
-        var spoken: String { symbol.isEmpty ? text : "\(text) \(symbol)" }
+        var spoken: String { symbol.isEmpty || symbol == "°" ? text + symbol : "\(text) \(symbol)" }
+
+        /// A degree sign belongs to its number — 52.0°, not 52.0 ° — and set small beside it,
+        /// like a unit, it was a speck. Everything else keeps its unit apart.
+        var joined: Formatted { symbol == "°" ? Formatted(text: text + symbol, symbol: "") : self }
     }
 
     static func format(_ storedValue: Double, unit: ValueUnit, units: DisplayUnits) -> Formatted {
+        // A dash is the absence of a value, and nothing is not in degrees.
+        guard storedValue.isFinite else { return Formatted(text: "—", symbol: "") }
         let presentation = unit.presentation(units)
         let converted = presentation.convert(storedValue)
         switch presentation.style {
@@ -22,6 +28,15 @@ struct ValueFormatting {
     }
 
     /// Fixed-digit decimal with grouping, so live values keep a stable width (R-47).
+    /// How far something went, in the unit anybody would say it in: 230 m, not 0.23 km.
+    static func length(ofJourney metres: Double, units: DisplayUnits) -> Formatted {
+        let long = ValueUnit.distance.presentation(units), short = ValueUnit.length.presentation(units)
+        let isShort = long.symbol == "km" ? metres < 1_000 : long.convert(metres) < 0.1
+        return isShort
+            ? Formatted(text: decimal(short.convert(metres), digits: 0), symbol: short.symbol)
+            : format(metres, unit: .distance, units: units)
+    }
+
     static func decimal(_ value: Double, digits: Int) -> String {
         guard value.isFinite else { return "—" }
         // A value that rounds to nothing is shown as nothing, not "-0.00": the sign of a

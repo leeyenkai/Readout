@@ -55,4 +55,37 @@ struct ChartScaleTests {
         let after = scale.update(lowest: -1, highest: 1, at: start.addingTimeInterval(3.2))
         #expect(after == wide)
     }
+
+    @Test("A recording's time axis is marked at steps on the clock")
+    func timeSteps() {
+        #expect(ChartScale.timeStep(for: 1_500) == 300)
+        #expect(ChartScale.timeStep(for: 60) == 15)
+        #expect(ChartScale.timeStep(for: 3 * 3_600) == 3_600)
+        #expect(ChartScale.timeStep(for: 0) == 1)
+        for length in [7.0, 95, 800, 5_000, 40_000, 200_000] {
+            #expect(length / ChartScale.timeStep(for: length) <= 5)
+        }
+    }
+
+    @Test("Decimal places go once the gridlines are whole units apart")
+    func axisDigits() {
+        #expect(ChartScale.digits(1, over: 1_400) == 0)
+        #expect(ChartScale.digits(1, over: 4) == 1)
+        // A temperature to the degree, over a band of two.
+        #expect(ChartScale.digits(0, over: 2) == 1)
+        // A barometer at rest: gridlines 0.02 hPa apart cannot all be labelled 1,013.2.
+        #expect(ChartScale.digits(1, over: 0.08) == 2)
+        #expect(ChartScale.digits(2, over: 0.008) == 3)
+        #expect(ChartScale.digits(1, over: 0) == 1)
+    }
+
+    @Test("A chart does not zoom in past what the reading is shown to")
+    func leastBand() {
+        let sun = ChartScale.widened(lowest: 20.533, highest: 20.538, digits: 1)
+        #expect(abs(sun.highest - sun.lowest - 0.2) < 1e-9)
+        #expect(sun.lowest < 20.533 && sun.highest > 20.538)
+        #expect(ChartScale.widened(lowest: 10, highest: 14, digits: 1) == (10, 14))
+        // A reading that never moved still has room above and below it.
+        #expect(ChartScale.widened(lowest: 72, highest: 72, digits: 0) == (71, 73))
+    }
 }

@@ -8,6 +8,7 @@ struct NewRecordingSheet: View {
 
     @Environment(SensorHub.self) private var hub
     @Environment(RecordingService.self) private var recorder
+    @Environment(AppSettings.self) private var settings
     @Environment(\.dismiss) private var dismiss
 
     @State private var chosen: Set<ReadingID> = []
@@ -22,6 +23,13 @@ struct NewRecordingSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    journeyButton
+                } footer: {
+                    Text(settings.recordingLimit.startNote)
+                }
+                .themedRows()
+
                 Section {
                     Picker("Sample rate", selection: $rate) {
                         ForEach(RecordingRate.allCases) { option in
@@ -122,6 +130,48 @@ struct NewRecordingSheet: View {
         }
     }
 
+    /// What a journey needs, ticked in one tap: picking ten readings out of a list by hand is
+    /// a lot to ask of somebody whose train is leaving (R-90).
+    private var journeyButton: some View {
+        let isChosen = !journeyReadings.isEmpty && chosen == journeyReadings
+        return Button {
+            withReadoutAnimation {
+                chosen = isChosen ? [] : journeyReadings
+                // Once a second is as often as position and pressure arrive anyway.
+                if !isChosen { rate = .low }
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "map")
+                    .font(.title3)
+                    .foregroundStyle(.tint)
+                    .frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Log a journey")
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    Text("Your route, with height, speed, air pressure and the temperature worked out on a climb. Keeps going with the phone locked.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(isChosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(isStarting || journeyReadings.isEmpty)
+        .accessibilityAddTraits(isChosen ? [.isSelected] : [])
+    }
+
+    /// The suggested readings this iPhone has.
+    private var journeyReadings: Set<ReadingID> {
+        Set(Journey.suggestedReadings.filter { hub.availability($0) != .unavailable })
+    }
+
     private func row(for descriptor: ReadingDescriptor) -> some View {
         let isChosen = chosen.contains(descriptor.id)
         return Button {
@@ -176,12 +226,12 @@ struct NewRecordingSheet: View {
     /// without the rest. Starting regardless used to drop them without a word.
     private func start() async {
         isStarting = true
-        for permission in neededPermissions {
+        for permission in hub.undecidedPermissions(for: chosen) {
             await hub.requestPermission(permission)
         }
         let usable = chosen.filter { hub.availability($0).isUsable }
         let leftOut = chosen.subtracting(usable)
-        let missing = leftOut.compactMap { ReadingCatalog.descriptor($0).permission }
+        let missing = leftOut.flatMap { hub.missingPermissions(for: $0) }
         isStarting = false
 
         guard !usable.isEmpty else {
@@ -198,17 +248,6 @@ struct NewRecordingSheet: View {
         }
         recorder.start(readings: Array(usable), rate: rate)
         dismiss()
-    }
-
-    /// Only the permissions a chosen reading is actually waiting on. Asking for one that has
-    /// already been granted means waiting on a framework callback for nothing — and in the
-    /// Simulator, where there is no prompt to answer, waiting for ever.
-    private var neededPermissions: [SensorPermission] {
-        let permissions = chosen.compactMap { reading -> SensorPermission? in
-            guard case .needsPermission(let permission) = hub.availability(reading) else { return nil }
-            return permission
-        }
-        return Array(Set(permissions)).sorted { $0.title < $1.title }
     }
 
     private var isShowingRefusal: Binding<Bool> {

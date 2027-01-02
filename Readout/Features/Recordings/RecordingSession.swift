@@ -70,11 +70,14 @@ final class RecordingSession {
 
     var readings: [ReadingID] { tracks.map(\.reading) }
 
+    /// Whether it knows where it was, and so can be shown on a map (R-90).
+    var isJourney: Bool { readings.contains(.coordinates) }
+
     var endedAt: Date { startedAt.addingTimeInterval(duration) }
 
-    /// "12 s · 3 readings · 48 KB", the line under the name in the list (R-42).
+    /// "12 sec · 3 readings · 48 KB", the line under the name in the list (R-42).
     var listSummary: String {
-        let duration = Duration.seconds(self.duration).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
+        let duration = Duration.seconds(self.duration).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
         let readings = tracks.count == 1 ? "1 reading" : "\(tracks.count) readings"
         let size = byteCount.formatted(.byteCount(style: .file))
         return "\(duration) · \(readings) · \(size)"

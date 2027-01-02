@@ -104,6 +104,6 @@ private struct ToolRow: View {
         }
         .padding(Metrics.cardPadding)
         .contentShape(.rect(cornerRadius: Metrics.cardRadius))
-        .glassEffect(.regular, in: .rect(cornerRadius: Metrics.cardRadius))
+        .readoutGlass(radius: Metrics.cardRadius)
     }
 }

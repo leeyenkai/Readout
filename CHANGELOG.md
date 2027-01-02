@@ -8,6 +8,68 @@ requirement IDs in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## [Unreleased]
 
+## [0.7.0] — 2027-01-02
+
+**Journeys on the map, air temperature from a climb, and five more readings**, then a review of
+every screen in light and dark, on a small iPhone and with very large text. Built and tested in
+the Simulator against a simulated mountain railway; none of it has run on an iPhone yet
+([`docs/RELEASE.md`](docs/RELEASE.md) §3).
+
+### Added
+
+- **Journeys.** A recording that logged your position now opens as a journey: the route coloured
+  by height, temperature, pressure, speed or any other reading it kept, with that reading's chart
+  beneath it by time or distance. Drag along any chart, or tap the route, to see where you were
+  and what every reading said there. It opens full screen, with satellite pictures if Apple Maps
+  is on (R-76, R-90).
+- The same map builds up live while a journey is being recorded (R-79, R-90).
+- Totals for each journey: distance, time, metres climbed and descended, highest point and top
+  speed, from every position recorded however long the journey. Climbing comes from the
+  barometer, because GPS height wanders enough to climb a hill on a flat road (R-90).
+- VoiceOver moves along a journey a twentieth at a time, reading out each place (R-52, R-90).
+- **"Log a journey"** in New Recording ticks everything a trip needs in one tap (R-38, R-90).
+- The Recordings list draws each journey's shape, and can show journeys alone (R-42, R-90).
+- **Air temperature**, worked out from how air pressure falls with height. iPhones have no
+  thermometer an app can read, so it needs a climb of 300 to 600 m, shows how far out it may be,
+  and stays blank until then. A finished journey works it out again from the whole climb, so the
+  start has a figure too, and so do older recordings that logged pressure and GPS altitude (R-88).
+- **Vertical speed, Oxygen, Vibration, Sun and Movement** (R-89).
+- Temperatures in °C or °F, following the region: Britain gets Celsius (R-8).
+
+### Changed
+
+- Charts of a recording count time as 1:20:00 rather than 4,800 s (R-43).
+- A recording of a journey is named "Journey" rather than after its first two sensors (R-42).
+- A reading can need more than one permission, and New Recording asks for each of them (R-38).
+- Labels on cards are easier to read: glass had faded them to about 3:1, and they are now better
+  than 4.5:1 in every theme (R-52).
+- Every chart of a recording spans the whole of it, so a moment is in the same place on all of
+  them, and breaks its line where the reading went quiet (R-43).
+- A chart no longer zooms in past what its reading can show, or repeats one label down its axis.
+  Needless decimals are gone, and its right-hand edge says "now" (R-25).
+- A reading with two unlike values, such as steps and distance, charts the main one and names
+  both. They were two identical lines on one scale (R-25).
+- Comparisons say "Closest match: Heavy traffic", and "Below all of these" where that is so. Put
+  into a sentence, the names lost their capitals and their grammar (R-27).
+- Degrees sit with their number, 52.0°, and a missing value is a dash with no unit (R-8).
+- New Recording and the recording screen say what the limit will do in plain words, whichever
+  limit is chosen (R-80).
+
+### Fixed
+
+- The distance of a journey being recorded no longer dips as the route is thinned (R-79).
+- A first position known only to within a few hundred metres no longer draws a spike across the
+  route, where the recording kept its accuracy (R-76).
+- Opening a long recording says it is being read, rather than showing empty charts (R-43).
+- New Recording no longer says a journey will stop when you leave the app before you have been
+  asked about location (R-82).
+- Text inside charts stops growing at the accessibility sizes, where its labels ran into each
+  other; names and figures beside them wrap instead of being cut short (R-52).
+- VoiceOver names a chart's pause and axis buttons. All of them were read as the chart (R-52).
+- VoiceOver no longer reads a group's symbol as a heading, or each tile twice while editing (R-52).
+- The Recordings list stands still under Reduce Motion (R-50).
+- The Attitude tool no longer shows a spinner in the corner of its card as it opens (R-86).
+
 ## [0.6.2] — 2027-01-01
 
 **The crash on a real iPhone, and everything else a real iPhone would have found.** v0.6.1 was
@@ -618,7 +680,8 @@ not in this release.
   in the Simulator, where every value comes from the synthetic source and the permission gate
   is skipped.
 
-[Unreleased]: https://github.com/leeyenkai/Readout/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/leeyenkai/Readout/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/leeyenkai/Readout/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/leeyenkai/Readout/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/leeyenkai/Readout/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/leeyenkai/Readout/compare/v0.5.0...v0.6.0

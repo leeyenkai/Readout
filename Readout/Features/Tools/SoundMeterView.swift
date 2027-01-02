@@ -153,6 +153,7 @@ struct SoundMeterView: View {
                     withReadoutAnimation { hub.resetStats(.soundLevel) }
                 }
                 .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tint)
             }
             HStack(spacing: 0) {
                 statistic("Quietest", stats?.minimum)
@@ -240,7 +241,7 @@ private struct LevelBar: View {
             let caution = SoundScale.fraction(of: SoundScale.caution)
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(.quaternary)
+                    .fill(.faintFill)
                 Capsule()
                     .fill(LinearGradient(
                         stops: [

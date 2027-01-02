@@ -122,7 +122,8 @@ final class AppSettings {
         DisplayUnits(
             system: unitSystem.resolved(),
             acceleration: accelerationUnit,
-            coordinates: coordinateFormat
+            coordinates: coordinateFormat,
+            usesFahrenheit: unitSystem.usesFahrenheit()
         )
     }
 

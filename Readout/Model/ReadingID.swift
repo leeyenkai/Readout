@@ -10,10 +10,14 @@ enum ReadingID: String, CaseIterable, Identifiable, Codable, Sendable {
     case orientation
     case magneticField
     case heading
+    case vibration
 
     // Environment
     case airPressure
     case relativeAltitude
+    case verticalSpeed
+    case airTemperature
+    case oxygen
     case soundLevel
     case light
 
@@ -23,10 +27,12 @@ enum ReadingID: String, CaseIterable, Identifiable, Codable, Sendable {
     case speed
     case course
     case locationAccuracy
+    case sun
 
     // Device & activity
     case activity
     case cadence
+    case movement
     case proximity
     case battery
     case thermalState

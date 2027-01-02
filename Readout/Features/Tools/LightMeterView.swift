@@ -185,7 +185,7 @@ struct LightMeterView: View {
         .clipShape(.rect(cornerRadius: Metrics.insetRadius))
         .rotation3DEffect(.degrees(flipAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
         .padding(4)
-        .glassEffect(.regular, in: .rect(cornerRadius: Metrics.insetRadius + 4))
+        .readoutGlass(radius: Metrics.insetRadius + 4)
         .accessibilityLabel("Camera preview. Tap to meter a spot.")
     }
 

@@ -91,7 +91,7 @@ not honest until it has:
       something is measuring light (R-64).
 - [ ] **Magnetic field reads 25–65 µT** away from metal, after a figure of eight if it asks.
 - [ ] Record Battery from its own screen for a minute: the recording has about 60 rows (R-38).
-- [ ] Every one of the 19 readings produces a sensible value on a real iPhone.
+- [ ] Every one of the 25 readings produces a sensible value on a real iPhone.
 - [ ] **The Attitude tool (R-86, R-87).** Hold the phone upright and tap Recentre: the model
       faces you. Tip it forward, roll it, turn on the spot: the model does the same, the right
       way round, in every pose including upright. Push the phone sideways: the model sways the
@@ -133,6 +133,14 @@ not honest until it has:
 - [ ] A session including Sound level or Light stops on backgrounding whatever else it
       records, and neither the orange nor the green indicator ever appears with the app in the
       background (R-83).
+- [ ] **Air temperature on a real climb (R-88).** Use "Log a journey" on a climb of 500 m or more
+      with a known temperature at the top or bottom. The figure should be within about twice its
+      margin. If it always comes out near 15 °C less 6.5 °C per 1,000 m whatever the weather, iOS
+      is blending the barometer into its height and the reading has to go.
+- [ ] **A real journey (R-90).** Record a train or car trip with the phone locked. The route, its
+      colours and its charts cover the whole trip, and a tunnel shows as a dashed line.
+- [ ] Movement says "In a vehicle" within a minute or so of setting off; Vertical speed reads
+      1–2 m/s in a lift; Vibration reads a few mg on a table (R-89).
 - [ ] Battery cost of a long background session — a journey's worth, not a few minutes.
 - [ ] Export a recording through the share sheet and open the CSV somewhere else (R-44, R-45).
 
@@ -167,8 +175,8 @@ From v0.6.0 on, every GitHub release carries an IPA as well as the source. Once 
 tagged and the release exists:
 
 ```bash
-scripts/build-ipa.sh v0.6.2
-gh release upload v0.6.2 build/ipa/Readout-0.6.2-unsigned.ipa
+scripts/build-ipa.sh v0.7.0
+gh release upload v0.7.0 build/ipa/Readout-0.7.0-unsigned.ipa
 ```
 
 The script builds from the tag, not the working tree, and stops if the tag and the app's version

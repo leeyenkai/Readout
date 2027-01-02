@@ -1,6 +1,6 @@
 # Readout — Specification
 
-**Status:** Draft 6 (living document), reconciled against v0.6.2 · **Target:** v1.0 · **Last updated:** 2027-01-01
+**Status:** Draft 6 (living document), reconciled against v0.7.0 · **Target:** v1.0 · **Last updated:** 2027-01-02
 
 Source of truth for what Readout is and is not. Derived from *Readout — App Spec (Draft 1)*
 (Claude Doc, 2026-10-18). This file supersedes that doc; changes land here first.
@@ -60,7 +60,7 @@ recording with CSV export.
 | ID | Exclusion |
 | --- | --- |
 | X-1 | iPad, Mac and Apple Watch versions |
-| X-2 | Air temperature, humidity or any weather data |
+| X-2 | **Narrowed after v0.6.2.** Weather data fetched from anywhere, and humidity. Air temperature is no longer excluded where the phone can work it out for itself, which is on a climb (R-88) |
 | X-3 | External Bluetooth sensors |
 | X-4 | **Narrowed in v0.5.0.** Recording in the background is no longer excluded outright: a session that records the user's position carries on, because Core Location's background updates are what keep the app alive (R-82). What remains excluded is background recording *without* a location reading — there is no mechanism for it — and the microphone and the camera in the background, which is a rule rather than a limitation (§8.5) |
 | X-5 | Home Screen widgets, Live Activities and Control Centre controls |
@@ -70,7 +70,7 @@ recording with CSV export.
 
 ## 3. Sensors and readings
 
-Readout shows 19 readings across four groups, all from public iOS frameworks. Units follow
+Readout shows 25 readings across four groups, all from public iOS frameworks. Units follow
 the phone's region (metric or imperial), with an override in Settings.
 
 | # | Group | Reading | Source | Units | Permission |
@@ -94,18 +94,26 @@ the phone's region (metric or imperial), with an override in Settings.
 | 17 | Device & activity | Proximity | UIKit, proximity sensor | near / far | None |
 | 18 | Device & activity | Battery | UIKit, battery monitoring | %, charging state | None |
 | 19 | Device & activity | Thermal state | ProcessInfo | nominal, fair, serious, critical | None |
+| 20 | Motion | Vibration | Core Motion, device motion: the strength of the last two seconds' shaking | mg, m/s² | None |
+| 21 | Environment | Vertical speed | Core Motion, altimeter: the slope of the last ten seconds | m/s, ft/min | Motion & Fitness |
+| 22 | Environment | Air temperature | Worked out from the altimeter's pressure and Core Location's height (R-88) | °C, °F (calculated) | Motion & Fitness, and Location |
+| 23 | Environment | Oxygen | Core Motion, altimeter: pressure against 1013.25 hPa | % of sea level | Motion & Fitness |
+| 24 | Location | Sun (height and direction) | Calculated from position and time | degrees | Location |
+| 25 | Device & activity | Movement | Core Motion, motion activity | still, walking, running, cycling, in a vehicle | Motion & Fitness |
 
 | ID | Requirement | Status |
 | --- | --- | --- |
 | R-7 | Every reading checks hardware availability at runtime; a reading the device lacks is hidden rather than shown as broken. | Done |
 | R-8 | Units follow the phone's region, with a metric/imperial override in Settings. | Done |
+| R-89 | Readings worked out from other sensors say so in their source line, and are left blank rather than guessed while there is not enough to go on. | Done — vibration, vertical speed, oxygen and the sun. Movement is iOS's own judgement and is described as one. None has been checked on a real iPhone |
 
 ---
 
 ## 4. Light and temperature
 
-iOS gives apps no access to the ambient light sensor or to any temperature sensor, so v1
-measures light through the camera and shows no air temperature at all.
+iOS gives ordinary apps no access to the ambient light sensor or to any temperature sensor.
+Light is measured through the camera. Air temperature is worked out from air pressure, which is
+only possible on a climb (§4.4).
 
 ### 4.1 Light: camera light meter
 
@@ -121,7 +129,7 @@ measures light through the camera and shows no air temperature at all.
 | ID | Requirement | Status |
 | --- | --- | --- |
 | R-13 | The Thermal State reading shows the phone's own heat level (nominal, fair, serious, critical), labelled "Phone heat", not "temperature". | Done |
-| R-14 | Its explainer says plainly that iPhones don't let apps read air temperature, and that this reading is about the phone, not the room. | Done |
+| R-14 | Its explainer says plainly that iPhones don't let apps read a thermometer, and that this reading is about the phone, not the room. | Done — and points at the Air temperature reading for the air outside |
 
 Weather data and Bluetooth thermometers were considered and left out of v1; see
 [§13 Open questions](#13-open-questions).
@@ -134,6 +142,22 @@ Readout can do is let somebody who owns a proper meter close the gap on their ow
 | ID | Requirement | Status |
 | --- | --- | --- |
 | R-75 | A user can calibrate either estimate against a reference meter: Readout averages its own figure over a few seconds, takes the meter's, and keeps the difference as a sound offset or a light multiplier. A correction larger than the estimate's own spread is refused rather than applied, because it means the two meters were not measuring the same thing. | Done (v0.4.0) — in the Sound meter, the Light meter and Settings; the arithmetic is pure and covered by tests (R-10, R-66, Q-5) |
+
+### 4.4 Air temperature, worked out from a climb
+
+Every way a phone might tell the temperature was looked at before building this one:
+
+| Route | Verdict |
+| --- | --- |
+| A thermometer | No iPhone API. Core Motion does declare a temperature "as measured by the pressure sensor" (`CMAmbientPressureData`), but the only thing that delivers it is SensorKit, whose entitlement Apple grants to approved research studies. It is also the temperature inside the phone |
+| Phone heat or battery temperature | iOS gives four steps of heat and no degrees. Battery temperature is private. Research that got air temperature from Android batteries averaged hundreds of phones at a time |
+| The speed of sound between the phone's own speaker and microphones | Shown to work in published research, to about half a degree, but with a calibration for each phone, a quiet room and an audible chirp. Not attempted |
+| **Pressure against height** | **Used.** Pressure falls more slowly with height in warm air. Needs a climb |
+| A weather service | Not a sensor, and a network request (R-59). Not used |
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| R-88 | Air temperature is worked out from the slope of GPS height against the logarithm of barometric pressure (the hypsometric equation), over the last three hours. It is shown with "≈", an error margin and the words "Calculated, not measured"; it is blank, and says what it is waiting for, until the margin is within 5 °C — usually 300 to 600 m of climb. A recording keeps it, and a finished journey works it out again from the whole climb. | Partial — built, and tested against a simulated atmosphere, where the error stayed inside twice the margin. In simulated climbs with realistic GPS error it was out by about 2–4 °C after 500 m and 2 °C after 1,000 m, and useless under 200 m. **Not checked on a real iPhone.** It relies on Core Location's height being independent of the barometer; Apple does not say whether it is, and if iOS blends the two this would lean towards the standard atmosphere's temperature instead of the real one |
 
 ---
 
@@ -184,7 +208,7 @@ stats, and a short explainer with everyday comparisons.
 | R-24 | Live value in large type; three-axis readings show x, y and z side by side, each in its axis colour. | Done |
 | R-25 | Live line chart (Swift Charts) with a 10 s window by default, switchable to 1 min and 5 min; pause and resume; tap an axis to hide it. | Done — the window is fixed to the one chosen and labelled as a distance back from now, and the vertical scale fits the samples on screen rather than reaching down to zero. From v0.6.0 the scale settles on round gridline values, widening at once and narrowing only once the data has sat inside a smaller band for two seconds, so it no longer jumps with every new extreme |
 | R-26 | Stats since the view opened: minimum, maximum, average, with a Reset button. | Done |
-| R-27 | Comparison scale: the current value placed on a bar of everyday references. | Done |
+| R-27 | Comparison scale: the current value placed on a bar of everyday references. | Done — from v0.7.0 it names the closest reference, or says the value is below, between or above them all |
 | R-28 | Explainer card: what the sensor is, what it measures, how precise it is, and one "Try this" idea. | Done |
 | R-29 | Record button that starts a recording with this reading pre-selected. | Done |
 | R-30 | Acceleration shows motion with gravity removed by default, with a toggle to include gravity. | Done |
@@ -254,7 +278,7 @@ at the end of a journey.
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| R-82 | A session carries on in the background when **all** of: it records at least one position reading (Coordinates, GPS altitude, Speed, Course or Accuracy); location is allowed; and it records neither the microphone nor the camera. Otherwise it stops and saves as before (R-41). The sheet says which, and offers to add Coordinates where that is what is missing. | Partial — see §11.4 |
+| R-82 | A session carries on in the background when **all** of: it records at least one reading that needs positions (Coordinates, GPS altitude, Speed, Course, Accuracy, Air temperature or Sun); location is allowed; and it records neither the microphone nor the camera. Otherwise it stops and saves as before (R-41). The sheet says which, and offers to add Coordinates where that is what is missing. | Partial — see §11.4 |
 | R-83 | **The microphone and the camera never run in the background.** Readout declares `location` and no other background mode, and a session recording Sound level or Light is foreground-only however much location it also records. No setting changes this. | Done (v0.5.0) — the rule is enforced in `BackgroundRecording` and covered by tests, including one asserting that `location` is the *only* mode the bundle declares (R-56, R-58) |
 | R-84 | Readout asks for When In Use and never for Always. `allowsBackgroundLocationUpdates` works with When In Use and shows the indicator, so Always would buy nothing but a larger permission. It is set only while a qualifying recording runs, and cleared the moment it stops. | Done (v0.5.0) |
 
@@ -268,7 +292,8 @@ stopped moving, which on a train is a log that quietly ends at the first long pl
 | --- | --- | --- |
 | R-42 | The Recordings tab lists sessions newest first: auto-generated name (date, time, readings), duration and size. | Done |
 | R-43 | A session view shows a chart and min/max/average per reading, with Rename, Delete and Export. | Done — the chart is read back from the session's own CSV, and scaled to it |
-| R-76 | A session that logged Coordinates shows its **route**: the track, its length, and the two ends marked. It is plotted from the session's own fixes, which needs no network (R-59); Apple Maps is offered beside it, and stays off until the user asks for it, with the trade spelled out. | Done (v0.5.0) — a local equirectangular projection with a scale bar, north up; the choice is remembered and can be reversed in Settings |
+| R-76 | A session that logged Coordinates shows its **route**: the track, its length, and the two ends marked. It is plotted from the session's own fixes, which needs no network (R-59); Apple Maps is offered beside it, and stays off until the user asks for it, with the trade spelled out. | Done (v0.5.0) — a local equirectangular projection with a scale bar, north up; the choice is remembered and can be reversed in Settings. Now part of the journey card (R-90) |
+| R-90 | **Journeys.** A session that logged Coordinates is shown as a journey: its route, on the plot or Apple Maps, coloured by any reading it logged; that reading's chart by time or distance; and every reading's value at the place being looked at. Dragging along any chart, or tapping the route, moves one marker on all of them. It fills the screen on request, with satellite pictures where Apple Maps is on. The same card builds up live during a recording. A journey also has its totals (distance, climb, descent, highest point, top speed), New Recording has a one-tap "Log a journey", and the list shows each route's shape and can show journeys alone. Where positions stopped arriving, as in a tunnel, the line is dashed and the readings are blank. Totals come from every row recorded, not the points drawn. VoiceOver can move along the route. | Done (v0.7.0) in the Simulator, against a simulated mountain railway; a real journey has still to be recorded |
 | R-79 | A **running** session can be opened from the recording bar: elapsed time, sample count, size, how much of the limit is left, every reading it is logging as a live tile, and the route building up as the fixes arrive. | Done (v0.5.0) — it takes no leases of its own, so nothing runs because this screen is open that was not already being recorded (R-64). It also says plainly that leaving the app ends the session (R-41, X-4) |
 
 ### 8.4 CSV format
@@ -316,8 +341,8 @@ Apple Maps fetching tiles for a recorded route — and it is off until the user 
 
 | Permission | Needed for | Asked when |
 | --- | --- | --- |
-| Motion & Fitness | Air pressure, relative altitude, steps, cadence | User first opens one of these readings or adds it to a recording |
-| Location (While Using) | Location group; true north on the compass; keeping a journey recording while Readout is in the background (R-82) | User first opens a location reading or the compass |
+| Motion & Fitness | Air pressure, relative altitude, vertical speed, air temperature, oxygen, steps, cadence, movement | User first opens one of these readings or adds it to a recording |
+| Location (While Using) | Location group; air temperature; true north on the compass; keeping a journey recording while Readout is in the background (R-82) | User first opens a location reading or the compass |
 | Microphone | Sound level, sound meter | User first opens the sound reading or tool |
 | Camera | Light reading, light meter | User first opens the light reading or tool |
 
@@ -343,7 +368,7 @@ dependencies.
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| R-60 | SwiftUI with the Observation framework; Swift Charts for all charts; MapKit only for the optional route map (R-76, R-81); RealityKit only for the Attitude tool (R-86). The offline route plot is a `Canvas`, so the default path pulls in no map framework at runtime. | Done |
+| R-60 | SwiftUI with the Observation framework; Swift Charts for all charts; MapKit only for the optional journey map (R-76, R-81, R-90); RealityKit only for the Attitude tool (R-86). The offline route plot is a `Canvas`, so the default path pulls in no map framework at runtime. | Done |
 | R-61 | Core Motion, Core Location and AVFoundation for sensors; SwiftData for session metadata, with samples written to CSV files on disk. | Done |
 | R-62 | iOS 26 minimum, so Liquid Glass comes from the system rather than being imitated; this covers every iPhone that runs iOS 26. | Done |
 
@@ -390,6 +415,7 @@ Built with Xcode 27 / Swift 6.4 against the iOS 27 SDK; deployment target iOS 26
 | **v0.6.0 — Polish, black by default, and the phone in 3D** | A production pass: true black by default (R-77), one design language across every screen (R-46), a shared animation vocabulary with zoom transitions and Reduce Motion throughout (R-50), the Attitude tool (R-86), and the defects a correctness audit turned up — most of them only visible on a real iPhone: a first journey recording dropping its location (R-54, R-82), a background recording leaving the microphone running (R-83), batched fixes dropped and replayed fixes duplicated (R-45), a storage limit stopping at half (R-80), angles averaged as plain numbers (R-26), the bubble sinking on one axis (R-32), the compass dial spinning through south (R-33), device motion waiting on a Location it does not need (R-63) | Shipped — built and tested in the Simulator; **not yet verified on physical hardware** |
 | **v0.6.1 — A layered icon, and an IPA** | The app icon rebuilt as four Liquid Glass groups (P-4, Q-10), and an unsigned IPA on the GitHub release so installing no longer needs Xcode. No other change to the app | Shipped — built and tested in the Simulator; **not yet verified on physical hardware** |
 | **v0.6.2 — What a real iPhone found** | The crash on allowing Motion & Fitness, the first thing hardware showed (R-54, R-70), and the same fault in the Sound meter (R-34); then a review of the whole app for what the Simulator cannot show: a full disk losing a recording (R-40), readings that only report changes recording nothing (R-38), the camera restarting unasked (R-58, R-64), missing values taken for zero (R-45), the magnetometer's own bias, and late samples dropped at 50 Hz (R-39). CI now checks the sensor callbacks for a device (R-71) | Shipped — built and tested in the Simulator; **the fixes have not yet been confirmed on physical hardware** |
+| **v0.7.0 — Journeys** | Journeys on the map with their sensor data (R-90), air temperature worked out from a climb (R-88), and five more readings (R-89); then a review of every screen: card labels that can be read (R-52), charts that share a time axis and do not zoom past what they know (R-25, R-43), journey totals from every row, and VoiceOver along a route | Shipped — built and tested in the Simulator; **not yet verified on physical hardware** |
 | **v1.0 — Verified on hardware** | What is left is what a build machine cannot do: on-device verification of every reading, the audio-interruption and 50 Hz checks, and the sound and light baselines measured against a reference meter. The checklist is [`docs/RELEASE.md`](RELEASE.md) §3. There is no plan to publish on the App Store, so nothing here waits on a submission | Planned |
 
 ---
@@ -407,7 +433,7 @@ provisional choice v0.1.0 ships with; none of them is settled.
 | Q-4 | Maximum recording length and a storage cap per session? | **Settled in v0.3.0, widened in v0.5.0:** two hours and 100 MB remain the default, but they are now a choice — 6 hours, 12 hours, or no clock at all down to a 500 MB reserve. The reasoning behind the cap was that a session must not quietly fill the device, and a storage ceiling still enforces that; the clock was never the part that protected anything, and a journey is the obvious thing to log (R-80) |
 | Q-5 | Sound meter calibration: fixed per-model offsets, user calibration against a reference meter, or both? | **Settled in v0.4.0: both.** A per-model baseline from `DeviceCalibration` underneath, and the user's own correction on top, worked out by the guided calibration (R-75). The per-model table stays empty until models are measured (R-72) |
 | Q-6 | Recordings: device-only, or iCloud sync later? | Device-only |
-| Q-7 | Temperature in a later version: nearby weather (labelled), Bluetooth thermometers, or neither? | Neither in v1 |
+| Q-7 | Temperature in a later version: nearby weather (labelled), Bluetooth thermometers, or neither? | **Settled after v0.6.2: from the phone's own sensors, or not at all.** The user ruled for device sensors over a weather service. Worked out from a climb (R-88) |
 | Q-8 | Widgets, Control Centre controls or Shortcuts actions ("What's the air pressure?") in v1.1? | Undecided |
 | Q-9 | iPad or Apple Watch later, given their different sensor sets? | Undecided |
 | Q-10 | Name check: is "Readout" available on the App Store, and what does the icon look like? | **Settled.** The icon shipped in v0.3.0 — a rising trace with a live point, the mark the tiles already draw, as an Icon Composer document so iOS renders all four appearances. In v0.6.1 it was layered into four glass groups — live point and halo, trace, the tiles' wash, chart rules — without changing the mark. The name check is moot: Readout is shared as source and as an unsigned IPA on GitHub releases, not published on the App Store |
@@ -415,4 +441,4 @@ provisional choice v0.1.0 ships with; none of them is settled.
 | Q-13 | Should a theme be able to change the axis colours, or the caution colours? | **No, for now.** x red, y green, z blue is how three traces are told apart, not decoration, and orange at 85 dB is a warning. A theme colours the background and the accent (R-49, R-77) |
 | Q-14 | How should the phone be shown in 3D, and should it move with the phone through space? | **Settled in v0.6.0.** RealityKit, not SceneKit — SceneKit was soft-deprecated at WWDC25 and gets no new work — built from extruded shapes rather than a model file. It turns from Core Motion's attitude quaternion, since Euler yaw is undefined with the phone upright. It does **not** move through space: integrating acceleration twice drifts metres within seconds, so a push sways the model on a spring and it settles back, and the explainer says why (R-86, P-2) |
 | Q-15 | Should Readout follow the phone's appearance by default, or open dark? | **Settled in v0.6.0: dark.** True black with the blue accent is the default; System remains a choice and a stored choice of it is kept (R-77) |
-| Q-11 | Re-check the latest iOS SDK before building, in case Apple has opened up light or temperature data. | Checked 2026-10-18 against the iOS 27 SDK: still no ambient-light or temperature API |
+| Q-11 | Re-check the latest iOS SDK before building, in case Apple has opened up light or temperature data. | Checked 2026-10-18 and 2027-01-02 against the iOS 27 SDK: still no ambient-light or temperature API open to ordinary apps (§4.4) |

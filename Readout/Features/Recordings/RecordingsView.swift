@@ -5,15 +5,35 @@ import SwiftUI
 /// (R-37, R-42).
 struct RecordingsView: View {
     @Environment(RecordingService.self) private var recorder
-    @Query(sort: \RecordingSession.startedAt, order: .reverse, animation: .readoutSnappy)
+    @Query(sort: \RecordingSession.startedAt, order: .reverse)
     private var sessions: [RecordingSession]
     @State private var path: [RecordingSession] = []
+    @State private var showsJourneysOnly = false
     @State private var isShowingNewRecording = false
     @State private var isShowingRecording = false
     @State private var pendingDeletion: RecordingSession?
     /// Deleted from its own screen, and waiting for that screen to finish leaving.
     @State private var deletingOnceGone: RecordingSession?
     @Namespace private var zoom
+
+    /// Only worth a switch when it would change anything.
+    private var hasBothKinds: Bool {
+        sessions.contains(where: \.isJourney) && sessions.contains { !$0.isJourney }
+    }
+
+    private var kindPicker: some View {
+        Picker("Show", selection: $showsJourneysOnly) {
+            Text("All").tag(false)
+            Text("Journeys").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets())
+    }
+
+    private var listedSessions: [RecordingSession] {
+        showsJourneysOnly && hasBothKinds ? sessions.filter(\.isJourney) : sessions
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -29,25 +49,34 @@ struct RecordingsView: View {
                     .transition(.blurReplace)
                 } else {
                     List {
-                        ForEach(sessions) { session in
-                            NavigationLink(value: session) {
-                                SessionRow(session: session)
-                            }
-                            .matchedTransitionSource(id: session.identifier, in: zoom)
-                            // Swiping asks first, as Delete on the recording's own screen
-                            // does: either way the CSV files go for good.
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button("Delete", systemImage: "trash", role: .destructive) {
-                                    pendingDeletion = session
+                        if hasBothKinds {
+                            Section { kindPicker }
+                        }
+                        Section {
+                            ForEach(listedSessions) { session in
+                                NavigationLink(value: session) {
+                                    SessionRow(session: session)
+                                }
+                                .matchedTransitionSource(id: session.identifier, in: zoom)
+                                // Swiping asks first, as Delete on the recording's own screen
+                                // does: either way the CSV files go for good.
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    Button("Delete", systemImage: "trash", role: .destructive) {
+                                        pendingDeletion = session
+                                    }
                                 }
                             }
                         }
                         .themedRows()
                     }
+                    .listSectionSpacing(.compact)
                     .transition(.opacity)
                 }
             }
             .motion(.readoutSmooth, value: sessions.isEmpty)
+            // Here and not on the query or the picker, whose own animations ignore Reduce
+            // Motion (R-50).
+            .motion(.readoutSnappy, value: listedSessions.map(\.identifier))
             .navigationTitle("Recordings")
             .navigationDestination(for: RecordingSession.self) { session in
                 RecordingSessionView(session: session) {
@@ -117,22 +146,28 @@ private struct SessionRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ReadingSymbols(readings: session.tracks.map(\.reading))
+            if session.isJourney {
+                RouteThumbnail(session: session)
+            } else {
+                ReadingSymbols(readings: session.tracks.map(\.reading))
+            }
             VStack(alignment: .leading, spacing: 3) {
                 Text(session.name)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(2)
-                HStack(spacing: 6) {
-                    Text(session.listSummary)
-                    if session.isInterrupted {
-                        Label("Interrupted", systemImage: "exclamationmark.circle.fill")
-                            .labelStyle(.titleAndIcon)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.orange)
+                Text(session.listSummary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                // On a line of its own: beside the summary it pushed that onto two.
+                if session.isInterrupted {
+                    HStack(spacing: 4) {
+                        Image(systemName: "exclamationmark.circle.fill")
+                            .accessibilityHidden(true)
+                        Text("Interrupted")
                     }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.orange)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)
@@ -150,7 +185,7 @@ private struct ReadingSymbols: View {
                 .fill(.tint.opacity(0.14))
             if shown.count == 1, let reading = shown.first {
                 Image(systemName: ReadingCatalog.descriptor(reading).symbol)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.system(size: 15, weight: .semibold))
             } else {
                 Grid(horizontalSpacing: 2, verticalSpacing: 2) {
                     GridRow {
@@ -224,7 +259,7 @@ private struct EmptyRecordings: View {
                 VStack(alignment: .leading, spacing: 12) {
                     row("slider.horizontal.3", "Pick readings and a sample rate: 1 Hz, 10 Hz or 50 Hz")
                     row("location.fill", "A recording that logs your position carries on in your pocket")
-                    row("map", "See the route a journey took, plotted on the phone")
+                    row("map", "See a journey on the map, coloured by height, pressure or speed")
                     row("tablecells", "One CSV per reading, with ISO 8601 timestamps")
                     row("square.and.arrow.up", "Share to Files, AirDrop or Mail")
                 }

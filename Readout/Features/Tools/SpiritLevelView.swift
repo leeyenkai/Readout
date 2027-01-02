@@ -197,12 +197,12 @@ private struct SurfaceVial: View {
                 Circle()
                     .fill(.white.opacity(0.04))
                 Circle()
-                    .strokeBorder(isLevel ? AnyShapeStyle(Color.green) : AnyShapeStyle(.quaternary), lineWidth: isLevel ? 2 : 1.5)
+                    .strokeBorder(isLevel ? AnyShapeStyle(Color.green) : AnyShapeStyle(.faintFill), lineWidth: isLevel ? 2 : 1.5)
 
                 // Rings at 5° and 10°; the rim is 15°, as far as the bubble goes (R-32).
                 ForEach([1.0 / 3, 2.0 / 3], id: \.self) { fraction in
                     Circle()
-                        .stroke(.quaternary, style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                        .stroke(.faintFill, style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
                         .frame(width: travel * 2 * fraction + Self.bubbleSize, height: travel * 2 * fraction + Self.bubbleSize)
                 }
                 Circle()
@@ -245,7 +245,7 @@ private struct EdgeVial: View {
             ZStack {
                 Capsule()
                     .fill(.white.opacity(0.04))
-                    .overlay(Capsule().strokeBorder(isLevel ? AnyShapeStyle(Color.green) : AnyShapeStyle(.quaternary), lineWidth: 1.5))
+                    .overlay(Capsule().strokeBorder(isLevel ? AnyShapeStyle(Color.green) : AnyShapeStyle(.faintFill), lineWidth: 1.5))
                     .frame(width: length, height: 64)
                 HStack(spacing: 60) {
                     Rectangle().frame(width: 1.5, height: 64)

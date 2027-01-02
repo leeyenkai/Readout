@@ -242,7 +242,7 @@ struct SettingsView: View {
             Toggle("Show routes on Apple Maps", isOn: Binding(
                 get: { settings.usesAppleMaps },
                 set: { isOn in
-                    // Turning it on asks first, as the route panel does; turning it off never
+                    // Turning it on asks first, as the journey card does; turning it off never
                     // needs asking.
                     if isOn {
                         isConfirmingMaps = true

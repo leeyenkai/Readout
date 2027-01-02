@@ -22,12 +22,25 @@ struct ReadingChartPanel: View {
     var body: some View {
         let source = source
         let domain = domain(for: source)
+        let band = scale.domain ?? yDomain(for: source)
+        // A steady temperature is shown to the degree but charted over less than one, where
+        // that labelled every gridline the same.
+        let hasValues = scale.domain != nil || extent(of: source) != nil
+        let axisDigits = ChartScale.digits(digits, over: band.upperBound - band.lowerBound)
 
         VStack(spacing: 12) {
             header
 
+            if let caption = descriptor.chartCaption {
+                Text(caption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
             Chart {
-                ForEach(Array(descriptor.channels.enumerated()), id: \.offset) { index, channel in
+                ForEach(descriptor.chartedChannels, id: \.self) { index in
+                    let channel = descriptor.channels[index]
                     if !hiddenChannels.contains(index) {
                         let points = points(channel: index, from: source)
                         ForEach(points, id: \.time) { point in
@@ -56,11 +69,13 @@ struct ReadingChartPanel: View {
             // And a vertical scale that fits what is on screen rather than reaching down to
             // zero: air pressure only ever moves between about 1,000 and 1,030 hPa, and on an
             // axis that starts at nothing it draws as a dead flat line (R-25).
-            .chartYScale(domain: scale.domain ?? yDomain(for: source))
+            .chartYScale(domain: band)
             .chartXAxis {
                 AxisMarks(values: marks(in: domain)) { value in
                     AxisGridLine()
-                    AxisValueLabel {
+                    // The last mark is the chart's own right-hand edge, so its label goes on
+                    // the near side of it; on the far side there was no room and no "now".
+                    AxisValueLabel(anchor: value.index == value.count - 1 ? .topTrailing : .topLeading) {
                         if let date = value.as(Date.self) {
                             Text(ValueFormatting.relativeTime(
                                 secondsAgo: domain.upperBound.timeIntervalSince(date)
@@ -74,8 +89,9 @@ struct ReadingChartPanel: View {
                 AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine()
                     AxisValueLabel {
-                        if let number = value.as(Double.self) {
-                            Text(ValueFormatting.decimal(number, digits: digits))
+                        // With nothing drawn the scale is nobody's.
+                        if hasValues, let number = value.as(Double.self) {
+                            Text(ValueFormatting.decimal(number, digits: axisDigits))
                                 .font(.caption2)
                                 .monospacedDigit()
                         }
@@ -84,6 +100,22 @@ struct ReadingChartPanel: View {
             }
             .chartLegend(.hidden)
             .frame(height: 170)
+            .overlay {
+                // A course while standing still, a pace before a step: it is arriving, and is
+                // not a number.
+                if !hasValues {
+                    Text("Nothing to chart yet")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .chartTypeSize()
+            // On the chart and not the card round it, where it renamed the pause button and
+            // every axis button after the chart.
+            .accessibilityLabel("\(descriptor.name) chart, last \(window.title)")
+            // VoiceOver's Audio Graph: the shape of the trace as a tone that rises and falls,
+            // so a chart is not simply unavailable without sight (R-52).
+            .accessibilityChartDescriptor(self)
             // A different window zooms the trace out or in rather than replacing it, and an
             // axis switched off fades away.
             .motion(.readoutSmooth, value: window)
@@ -103,10 +135,6 @@ struct ReadingChartPanel: View {
             scale.reset()
             updateScale()
         }
-        .accessibilityLabel("\(descriptor.name) chart, last \(window.title)")
-        // VoiceOver's Audio Graph: the shape of the trace as a tone that rises and falls,
-        // so a chart is not simply unavailable without sight (R-52).
-        .accessibilityChartDescriptor(self)
     }
 
     private var header: some View {
@@ -135,7 +163,8 @@ struct ReadingChartPanel: View {
     }
 
     private var axisToggles: some View {
-        HStack(spacing: 8) {
+        // Wraps rather than squeezing a name onto two lines when the text is large (R-52).
+        FlowRow(spacing: 8) {
             ForEach(Array(descriptor.channels.enumerated()), id: \.offset) { index, channel in
                 let isHidden = hiddenChannels.contains(index)
                 Button {
@@ -152,6 +181,7 @@ struct ReadingChartPanel: View {
                             .frame(width: 8, height: 8)
                         Text(channel.name)
                             .font(.caption.weight(.medium))
+                            .lineLimit(1)
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
@@ -161,8 +191,8 @@ struct ReadingChartPanel: View {
                 .motion(.readoutSnappy, value: isHidden)
                 .accessibilityLabel(isHidden ? "Show \(channel.name)" : "Hide \(channel.name)")
             }
-            Spacer()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var samples: [SensorSample] {
@@ -197,7 +227,7 @@ struct ReadingChartPanel: View {
     private func extent(of source: [SensorSample]) -> (lowest: Double, highest: Double)? {
         var lowest = Double.greatestFiniteMagnitude
         var highest = -Double.greatestFiniteMagnitude
-        for index in descriptor.channels.indices where !hiddenChannels.contains(index) {
+        for index in descriptor.chartedChannels where !hiddenChannels.contains(index) {
             let presentation = descriptor.channels[index].unit.presentation(units)
             for sample in source {
                 guard let value = sample.value(index) else { continue }
@@ -208,7 +238,7 @@ struct ReadingChartPanel: View {
             }
         }
         guard lowest <= highest else { return nil }
-        return (lowest, highest)
+        return ChartScale.widened(lowest: lowest, highest: highest, digits: digits)
     }
 
     /// Three marks — the start of the window, its middle and now — rather than whatever
@@ -235,7 +265,7 @@ struct ReadingChartPanel: View {
     }
 
     private var digits: Int {
-        descriptor.channels.first?.unit.presentation(units).digits ?? 1
+        descriptor.chartedChannels.first.map { descriptor.channels[$0].unit.presentation(units).digits } ?? 1
     }
 
     /// Seconds before now, which is what an audio graph's x axis should say: "6 seconds ago"
@@ -271,12 +301,13 @@ extension ReadingChartPanel: @MainActor AXChartDescriptorRepresentable {
     func makeChartDescriptor() -> AXChartDescriptor {
         let source = source
         let latest = source.last?.time ?? .now
-        let presentation = descriptor.channels.first?.unit.presentation(units)
+        let presentation = descriptor.chartedChannels.first.map { descriptor.channels[$0].unit.presentation(units) }
 
         var lowest = Double.greatestFiniteMagnitude
         var highest = -Double.greatestFiniteMagnitude
 
-        let series = descriptor.channels.enumerated().compactMap { index, channel -> AXDataSeriesDescriptor? in
+        let series = descriptor.chartedChannels.compactMap { index -> AXDataSeriesDescriptor? in
+            let channel = descriptor.channels[index]
             guard !hiddenChannels.contains(index) else { return nil }
             let conversion = channel.unit.presentation(units)
             let points = source.compactMap { sample -> AXDataPoint? in

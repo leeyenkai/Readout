@@ -56,6 +56,15 @@ struct BackgroundRecordingTests {
         #expect(verdict([.coordinates], locationGranted: true) == .continues)
     }
 
+    @Test("Before location has been asked about, a session is not said to stop for want of it")
+    func permissionIsUndecided() {
+        let undecided = BackgroundRecording.verdict(
+            for: [.coordinates], isLocationGranted: false, isLocationUndecided: true
+        )
+        #expect(undecided == .awaitsPermission)
+        #expect(!undecided.continuesInBackground)
+    }
+
     // MARK: - What can never carry on
 
     /// Readout declares no `audio` background mode and never will: a recording of a level is

@@ -34,6 +34,8 @@ enum BackgroundRecording {
     /// or not depending on a Settings toggle, which is no rule at all.
     static let sustainingReadings: Set<ReadingID> = [
         .coordinates, .gpsAltitude, .speed, .course, .locationAccuracy,
+        // Worked out from fixes, so they ask Core Location for the same ones.
+        .airTemperature, .sun,
     ]
 
     /// The readings that must never run with nobody looking at the screen.
@@ -49,6 +51,8 @@ enum BackgroundRecording {
         case stopsWithoutLocation
         /// It stops and saves, because location has not been allowed.
         case stopsWithoutPermission
+        /// It will keep recording if location is allowed when Start asks for it.
+        case awaitsPermission
 
         var continuesInBackground: Bool { self == .continues }
     }
@@ -57,7 +61,11 @@ enum BackgroundRecording {
     ///
     /// The sensitive-sensor rule is checked first because it is the only one that cannot be
     /// resolved: adding a location reading fixes the other two, and nothing fixes this one.
-    static func verdict(for readings: some Collection<ReadingID>, isLocationGranted: Bool) -> Verdict {
+    static func verdict(
+        for readings: some Collection<ReadingID>,
+        isLocationGranted: Bool,
+        isLocationUndecided: Bool = false
+    ) -> Verdict {
         // In catalog order, so a session with both the microphone and the camera always names
         // the same one rather than whichever the set happened to iterate first.
         if let sensitive = ReadingCatalog.all.map(\.id)
@@ -67,7 +75,7 @@ enum BackgroundRecording {
         guard readings.contains(where: sustainingReadings.contains) else {
             return .stopsWithoutLocation
         }
-        guard isLocationGranted else { return .stopsWithoutPermission }
+        guard isLocationGranted else { return isLocationUndecided ? .awaitsPermission : .stopsWithoutPermission }
         return .continues
     }
 }
@@ -98,6 +106,11 @@ extension BackgroundRecording.Verdict {
             This session stops and saves when you leave the app, because location has not \
             been allowed. Allow it and a session that records your position keeps recording.
             """
+        case .awaitsPermission:
+            """
+            This session keeps recording if you lock the phone or switch apps, once you allow \
+            location. Readout asks for it when you tap Start.
+            """
         }
     }
 
@@ -105,13 +118,14 @@ extension BackgroundRecording.Verdict {
     var shortSummary: String {
         switch self {
         case .continues: "Keeps recording in the background"
+        case .awaitsPermission: "Keeps recording once you allow location"
         case .stopsForSensitiveSensor, .stopsWithoutLocation, .stopsWithoutPermission:
             "Stops if you leave Readout"
         }
     }
 
     var symbol: String {
-        self == .continues ? "lock.iphone" : "iphone.gen3"
+        self == .continues || self == .awaitsPermission ? "lock.iphone" : "iphone.gen3"
     }
 
     private static func sensorName(_ reading: ReadingID) -> String {

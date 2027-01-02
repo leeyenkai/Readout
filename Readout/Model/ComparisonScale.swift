@@ -38,17 +38,30 @@ struct ComparisonScale: Sendable, Equatable {
         guard value.isFinite else { return 0 }
         let clamped = min(max(value, span.lowerBound), span.upperBound)
         if logarithmic {
-            let low = log10(max(span.lowerBound, 0.01))
+            // A scale that starts at nothing has no logarithm there; one that says where it
+            // starts is taken at its word.
+            let floor = span.lowerBound > 0 ? span.lowerBound : 0.01
+            let low = log10(floor)
             let high = log10(span.upperBound)
-            return (log10(max(clamped, 0.01)) - low) / (high - low)
+            return (log10(max(clamped, floor)) - low) / (high - low)
         }
         return (clamped - span.lowerBound) / (span.upperBound - span.lowerBound)
+    }
+
+    /// What to say of a value that is close to none of them.
+    func placement(of value: Double?) -> String {
+        guard let value, value.isFinite else { return "Nothing to compare yet" }
+        guard !circular, let lowest = references.map(\.value).min(), let highest = references.map(\.value).max() else {
+            return "Between these"
+        }
+        if value < lowest { return "Below all of these" }
+        return value > highest ? "Above all of these" : "Between these"
     }
 
     /// The reference a value is closest to, used for the "that is about…" line — or nothing,
     /// when the value is not close to any of them.
     ///
-    /// "About the same as" has to be earned. Returning the nearest reference whatever the gap
+    /// "Closest match" has to be earned. Returning the nearest reference whatever the gap
     /// had the battery reading call 50% "about the same as" the Low Power Mode prompt at 20%,
     /// and a phone sitting still "about the same as" a car pulling away, neither of which is
     /// true (P-2).

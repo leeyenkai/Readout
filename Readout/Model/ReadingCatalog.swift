@@ -1,6 +1,6 @@
 import Foundation
 
-/// The 19 readings of v1, with their copy, units and comparison scales (SPEC §3).
+/// Every reading, with its copy, units and comparison scales (SPEC §3).
 ///
 /// This is the only place a reading is described. The grid, the detail view and the
 /// permission flow all read from here.
@@ -153,6 +153,31 @@ enum ReadingCatalog {
             recordingCadence: .free
         ),
 
+        ReadingDescriptor(
+            id: .vibration,
+            name: "Vibration",
+            group: .motion,
+            symbol: "waveform.path",
+            source: "Worked out from the accelerometer",
+            channels: [ReadingChannel("Vibration", .vibration)],
+            tile: .channel(0),
+            explainer: Explainer(
+                what: "How much the phone is being shaken, with gravity taken out, as one figure for the last two seconds. Acceleration shows each jolt; this shows how rough the ride is.",
+                precision: "In thousandths of g. A phone on a solid table reads only a few, which is the sensor's own noise. In a hand or a pocket it measures you as much as the vehicle, so rest it on a seat or a table to compare rides.",
+                tryThis: "Put the phone on a train table and see how the figure changes between smooth track and a set of points."
+            ),
+            comparisons: ComparisonScale(
+                references: [
+                    .init(0.003, "Solid table"),
+                    .init(0.03, "Smooth train"),
+                    .init(0.1, "Car on a rough road"),
+                    .init(0.3, "Walking, in a pocket"),
+                ],
+                span: 0.001...1,
+                logarithmic: true
+            )
+        ),
+
         // MARK: Environment
 
         ReadingDescriptor(
@@ -162,7 +187,7 @@ enum ReadingCatalog {
             symbol: "barometer",
             source: "Core Motion, altimeter (barometer)",
             channels: [ReadingChannel("Pressure", .pressure)],
-            permission: .motionFitness,
+            permissions: [.motionFitness],
             tile: .channel(0),
             explainer: Explainer(
                 what: "The barometer measures the weight of the air above the phone. It falls as you climb and as weather fronts move in, which is how the phone helps count floors.",
@@ -188,7 +213,7 @@ enum ReadingCatalog {
             symbol: "arrow.up.arrow.down",
             source: "Core Motion, altimeter",
             channels: [ReadingChannel("Change", .altitude)],
-            permission: .motionFitness,
+            permissions: [.motionFitness],
             tile: .channel(0),
             explainer: Explainer(
                 what: "How far up or down you have moved since this reading started, worked out from the change in air pressure. It is a change, not a height above sea level — for that, use GPS altitude.",
@@ -207,6 +232,86 @@ enum ReadingCatalog {
         ),
 
         ReadingDescriptor(
+            id: .verticalSpeed,
+            name: "Vertical speed",
+            group: .environment,
+            symbol: "arrow.up.right",
+            source: "Worked out from the barometer",
+            channels: [ReadingChannel("Climb", .verticalSpeed)],
+            permissions: [.motionFitness],
+            tile: .channel(0),
+            explainer: Explainer(
+                what: "How fast you are going up or down: the change in the barometer's altitude over the last ten seconds or so. Going down is negative.",
+                precision: "Good to about a tenth of a metre per second, and a few seconds behind. A door closing, a gust or a train entering a tunnel changes the pressure too, and shows up as a climb that never happened.",
+                tryThis: "Take a lift: most climb at 1 to 2 metres a second, and the fast ones in tall buildings at 5 or more."
+            ),
+            comparisons: ComparisonScale(
+                references: [
+                    .init(-5, "Airliner coming in to land"),
+                    .init(0.3, "Walking upstairs"),
+                    .init(1.5, "Lift"),
+                    .init(5, "Cable car"),
+                ],
+                span: -10...10
+            ),
+            recordingCadence: .free
+        ),
+
+        ReadingDescriptor(
+            id: .airTemperature,
+            name: "Air temperature",
+            group: .environment,
+            symbol: "thermometer.variable",
+            source: "Worked out from the barometer and GPS height",
+            channels: [ReadingChannel("Temperature", .temperature)],
+            permissions: [.motionFitness, .locationWhenInUse],
+            tile: .channel(0),
+            explainer: Explainer(
+                what: "iPhones have no thermometer an app can read, so this one is worked out. Air pressure falls more slowly with height in warm air than in cold, so comparing the barometer with GPS height over a climb gives the temperature of the air outside — even from inside a heated train.",
+                precision: "It needs a climb or descent of 300 to 600 metres before it can answer, more if the climb is quick, and says how far out it may be: often 4 or 5 °C at first, nearer 2 °C after 1,000 metres. It is the outdoor air around your height, not the room, and it cannot work on the flat or in an aircraft cabin.",
+                tryThis: "Start it at the bottom of a mountain railway, a cable car or a long hill road, and compare it with the sign at the top."
+            ),
+            comparisons: ComparisonScale(
+                references: [
+                    .init(-18, "Home freezer"),
+                    .init(0, "Water freezes"),
+                    .init(20, "Comfortable room"),
+                    .init(37, "Body temperature"),
+                ],
+                span: -30...45
+            ),
+            estimateNote: "Calculated, not measured",
+            pendingNote: "Needs a climb",
+            recordingCadence: .free
+        ),
+
+        ReadingDescriptor(
+            id: .oxygen,
+            name: "Oxygen",
+            group: .environment,
+            symbol: "lungs",
+            source: "Worked out from the barometer",
+            channels: [ReadingChannel("Of sea level", .percentage)],
+            permissions: [.motionFitness],
+            tile: .channel(0),
+            explainer: Explainer(
+                what: "How much oxygen each breath holds, compared with average sea level. Air is about 21% oxygen at any height; higher up there is simply less air, so it falls in step with the pressure.",
+                precision: "As good as the barometer, so well within 1%. It describes the air and not you: it is not a blood oxygen reading, and says nothing about how you are coping with the height.",
+                tryThis: "Watch it on a mountain journey. At 2,500 metres, where some people start to feel the height, it is near 74%."
+            ),
+            comparisons: ComparisonScale(
+                references: [
+                    .init(33, "Top of Everest"),
+                    .init(61, "4,000 m up"),
+                    .init(76, "Airliner cabin"),
+                    .init(100, "Sea level"),
+                ],
+                span: 30...105
+            ),
+            recordingCadence: .free
+        ),
+
+        ReadingDescriptor(
             id: .soundLevel,
             name: "Sound level",
             group: .environment,
@@ -214,7 +319,7 @@ enum ReadingCatalog {
             source: "AVFoundation, microphone level metering",
             channels: [ReadingChannel("Level", .soundPressure)],
             activation: .onDemand,
-            permission: .microphone,
+            permissions: [.microphone],
             tile: .channel(0),
             explainer: Explainer(
                 what: "How loud it is around you, in decibels. Decibels are logarithmic: every 10 dB is roughly a doubling of how loud something seems, and 85 dB is where long exposure starts to risk your hearing.",
@@ -242,7 +347,7 @@ enum ReadingCatalog {
             source: "AVFoundation, camera exposure data",
             channels: [ReadingChannel("Illuminance", .illuminance)],
             activation: .onDemand,
-            permission: .camera,
+            permissions: [.camera],
             tile: .channel(0),
             explainer: Explainer(
                 what: "How bright the light falling on the camera is, in lux. iPhones have an ambient light sensor, but iOS keeps it to itself — so Readout works brightness out from the camera's exposure settings instead.",
@@ -276,7 +381,7 @@ enum ReadingCatalog {
                 ReadingChannel("Longitude", .angle),
             ],
             kind: .coordinates,
-            permission: .locationWhenInUse,
+            permissions: [.locationWhenInUse],
             tile: .coordinates,
             explainer: Explainer(
                 what: "Where you are, as latitude and longitude. The phone works it out from GPS and the other satellite systems, helped along by known Wi-Fi networks and mobile masts.",
@@ -293,7 +398,7 @@ enum ReadingCatalog {
             symbol: "mountain.2",
             source: "Core Location",
             channels: [ReadingChannel("Altitude", .altitude)],
-            permission: .locationWhenInUse,
+            permissions: [.locationWhenInUse],
             tile: .channel(0),
             explainer: Explainer(
                 what: "Your height above mean sea level, from the satellites. Unlike relative altitude, this is an absolute figure — but it is the least precise thing GPS gives you.",
@@ -319,7 +424,7 @@ enum ReadingCatalog {
             symbol: "speedometer",
             source: "Core Location",
             channels: [ReadingChannel("Speed", .speed)],
-            permission: .locationWhenInUse,
+            permissions: [.locationWhenInUse],
             tile: .channel(0),
             explainer: Explainer(
                 what: "How fast you are moving over the ground, measured by the shift in the satellites' signals rather than by timing one position against the next.",
@@ -345,7 +450,7 @@ enum ReadingCatalog {
             symbol: "arrow.triangle.turn.up.right.diamond",
             source: "Core Location",
             channels: [ReadingChannel("Course", .angle, wrap: .fullTurn)],
-            permission: .locationWhenInUse,
+            permissions: [.locationWhenInUse],
             tile: .channel(0),
             explainer: Explainer(
                 what: "The direction you are actually travelling in, in degrees from north. It is not the same as heading: you can walk north while holding the phone pointing east.",
@@ -375,7 +480,7 @@ enum ReadingCatalog {
                 ReadingChannel("Horizontal", .length),
                 ReadingChannel("Vertical", .length),
             ],
-            permission: .locationWhenInUse,
+            permissions: [.locationWhenInUse],
             tile: .channel(0),
             explainer: Explainer(
                 what: "How wrong your position might be. A horizontal accuracy of 5 metres means the phone believes you are somewhere within 5 metres of the coordinates it reported.",
@@ -393,6 +498,35 @@ enum ReadingCatalog {
             recordingCadence: .free
         ),
 
+        ReadingDescriptor(
+            id: .sun,
+            name: "Sun",
+            group: .location,
+            symbol: "sun.horizon",
+            source: "Calculated from your position and the time",
+            channels: [
+                ReadingChannel("Height", .angle),
+                ReadingChannel("Direction", .angle, wrap: .fullTurn),
+            ],
+            permissions: [.locationWhenInUse],
+            tile: .channel(0),
+            explainer: Explainer(
+                what: "Where the sun is: how high above the horizon, then which way to look, in degrees clockwise from true north. Below zero, it has set.",
+                precision: "Worked out from astronomy, not seen by a sensor, and right to a small fraction of a degree. It assumes a flat horizon, so behind a mountain the sun goes long before this says so.",
+                tryThis: "Compare it with your shadow: when the sun is 45° up, your shadow is as long as you are tall."
+            ),
+            comparisons: ComparisonScale(
+                references: [
+                    .init(-18, "Full darkness"),
+                    .init(0, "Sunrise or sunset"),
+                    .init(45, "Shadow as long as you"),
+                    .init(90, "Straight overhead"),
+                ],
+                span: -30...90
+            ),
+            recordingCadence: .free
+        ),
+
         // MARK: Device & activity
 
         ReadingDescriptor(
@@ -406,7 +540,7 @@ enum ReadingCatalog {
                 ReadingChannel("Distance", .distance),
                 ReadingChannel("Floors", .count(symbol: "floors")),
             ],
-            permission: .motionFitness,
+            permissions: [.motionFitness],
             tile: .channel(0),
             explainer: Explainer(
                 what: "Steps, distance and floors climbed since midnight, counted by the phone's motion coprocessor whether or not Readout is open.",
@@ -434,7 +568,7 @@ enum ReadingCatalog {
                 ReadingChannel("Cadence", .cadence),
                 ReadingChannel("Pace", .pace),
             ],
-            permission: .motionFitness,
+            permissions: [.motionFitness],
             tile: .channel(0),
             explainer: Explainer(
                 what: "How often your feet are hitting the ground, and how long it would take you to cover a kilometre at this rate. Both are live, and both need you to be moving.",
@@ -451,6 +585,23 @@ enum ReadingCatalog {
                 span: 0...200
             ),
             recordingCadence: .free
+        ),
+
+        ReadingDescriptor(
+            id: .movement,
+            name: "Movement",
+            group: .device,
+            symbol: "figure.walk.motion",
+            source: "Core Motion, motion activity",
+            channels: [ReadingChannel("State", .none)],
+            kind: .discrete,
+            permissions: [.motionFitness],
+            tile: .state,
+            explainer: Explainer(
+                what: "What iOS thinks you are doing: still, walking, running, cycling or in a vehicle. The phone's motion chip works it out from the pattern of the movement.",
+                precision: "A judgement and not a measurement, and it takes several seconds to change its mind. A smooth train can pass for standing still, and iOS does not tell one vehicle from another.",
+                tryThis: "Walk for half a minute, then stop, and see how long it takes to notice."
+            )
         ),
 
         ReadingDescriptor(
@@ -504,7 +655,7 @@ enum ReadingCatalog {
             tile: .state,
             explainer: Explainer(
                 what: "How hot the phone itself is running, in four steps: nominal, fair, serious and critical. iOS throttles performance as it climbs.",
-                precision: "This is about the phone, not the room. iPhones do not let apps read air temperature at all, so Readout has no thermometer to offer — and would rather say so than make a number up.",
+                precision: "This is about the phone, not the room. iOS gives four steps and no degrees, and iPhones do not let apps read a thermometer. On a climb, the Air temperature reading can work out the air outside from its pressure.",
                 tryThis: "Run a demanding game or charge in sunlight for a few minutes and watch it leave nominal."
             )
         ),

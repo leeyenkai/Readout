@@ -66,8 +66,8 @@ Readout/
 │   │   ├── Readings/       Tile grid, tiles, detail view, chart, stats
 │   │   ├── Tools/          Attitude (3D, RealityKit — `Attitude/` holds the model and
 │   │   │                    stage), spirit level, compass, sound meter, light meter
-│   │   ├── Recordings/     Recording and CSV export (v0.2), the live session view and
-│   │   │                    the route panel (v0.5, R-76, R-79)
+│   │   ├── Recordings/     Recording and CSV export (v0.2), the live session view
+│   │   │                    (R-79) and journeys on the map (R-76, R-90)
 │   │   ├── Onboarding/     The one-time first-run explainer (v0.3)
 │   │   └── Settings/       Settings sheet, stored preferences, calibration (R-75),
 │   │                        themes and interface size (R-77, R-78)
@@ -176,5 +176,7 @@ Readout/
   They must always be shown with "≈" or an "estimate" note. A user can correct them against a
   reference meter (R-75); the per-model baseline table stays empty until models are measured
   (R-72).
-- iOS exposes no ambient-light and no temperature API. Do not add an "air temperature" reading;
-  Thermal State is about the phone, not the room (R-13, R-14, X-2).
+- iOS exposes no ambient-light and no temperature API. Air temperature is worked out from
+  pressure and GPS height on a climb (`Model/AirColumn.swift`, R-88): keep its margin and its
+  "Calculated, not measured", and never fill the blank with a guess. Thermal State is about the
+  phone, not the room (R-13, R-14). The other routes were looked at and are in SPEC §4.4.

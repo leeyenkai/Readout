@@ -69,7 +69,7 @@ struct AttitudeToolView: View {
         }
         .frame(height: 380)
         .clipShape(.rect(cornerRadius: Metrics.cardRadius))
-        .glassEffect(.regular, in: .rect(cornerRadius: Metrics.cardRadius))
+        .readoutGlass(radius: Metrics.cardRadius)
         .overlay(alignment: .topLeading) {
             if isHeld {
                 StatusBadge(text: "Held", symbol: "pause.fill")

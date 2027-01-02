@@ -61,6 +61,7 @@ struct RecordingBar: View {
         .motion(.readoutSnappy, value: isNearLimit)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+        .readableLevels()
         .glassEffect(.regular, in: .capsule)
         .padding(.horizontal, 16)
         .padding(.bottom, 6)

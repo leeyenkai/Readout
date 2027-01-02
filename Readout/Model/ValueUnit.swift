@@ -24,6 +24,18 @@ enum UnitSystem: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 }
 
+extension UnitSystem {
+    /// Whether temperatures are shown in Fahrenheit. Automatic asks the region itself rather
+    /// than going by metric or imperial, which would give Britain Fahrenheit.
+    func usesFahrenheit(for locale: Locale = .autoupdatingCurrent) -> Bool {
+        switch self {
+        case .metric: false
+        case .imperial: true
+        case .automatic: UnitTemperature(forLocale: locale) == .fahrenheit
+        }
+    }
+}
+
 enum ResolvedUnitSystem: Sendable { case metric, imperial }
 
 /// Acceleration is a preference rather than a regional difference, so it gets its own switch.
@@ -45,6 +57,8 @@ struct DisplayUnits: Sendable, Equatable {
     var system: ResolvedUnitSystem = .metric
     var acceleration: AccelerationUnit = .gravity
     var coordinates: CoordinateFormat = .decimal
+    /// Kept apart from `system`: Britain measures its roads in miles and its weather in Celsius.
+    var usesFahrenheit = false
 
     static let metricDefault = DisplayUnits()
 }
@@ -67,6 +81,8 @@ enum CoordinateFormat: String, CaseIterable, Identifiable, Codable, Sendable {
 enum ValueUnit: Sendable, Equatable, Hashable {
     /// Stored in g.
     case acceleration
+    /// Stored in g and shown in thousandths of it: the shake of a train is a few hundredths.
+    case vibration
     /// Stored in degrees per second.
     case angularVelocity
     /// Stored in degrees.
@@ -85,6 +101,10 @@ enum ValueUnit: Sendable, Equatable, Hashable {
     case illuminance
     /// Stored in metres per second.
     case speed
+    /// Stored in metres per second and shown as that: a climb in km/h means nothing to anybody.
+    case verticalSpeed
+    /// Stored in degrees Celsius.
+    case temperature
     /// Stored in metres.
     case distance
     /// Stored in kilometres per hour equivalents is avoided; counts have no unit.
@@ -105,7 +125,7 @@ enum ValueUnit: Sendable, Equatable, Hashable {
     /// preferences — an exported file means the same thing whoever exported it.
     var csvSymbol: String {
         switch self {
-        case .acceleration: "g"
+        case .acceleration, .vibration: "g"
         case .angularVelocity: "deg_s"
         case .angle: "deg"
         case .magneticFlux: "uT"
@@ -113,7 +133,8 @@ enum ValueUnit: Sendable, Equatable, Hashable {
         case .altitude, .length, .distance: "m"
         case .soundPressure: "dB"
         case .illuminance: "lux"
-        case .speed: "m_s"
+        case .speed, .verticalSpeed: "m_s"
+        case .temperature: "C"
         case .count(let symbol): symbol.lowercased()
         case .cadence: "steps_min"
         case .pace: "s_km"
@@ -129,6 +150,11 @@ enum ValueUnit: Sendable, Equatable, Hashable {
             switch units.acceleration {
             case .gravity: UnitPresentation(symbol: "g", digits: 2, scale: 1)
             case .metricSI: UnitPresentation(symbol: "m/s²", digits: 1, scale: 9.80665)
+            }
+        case .vibration:
+            switch units.acceleration {
+            case .gravity: UnitPresentation(symbol: "mg", digits: 0, scale: 1_000)
+            case .metricSI: UnitPresentation(symbol: "m/s²", digits: 2, scale: 9.80665)
             }
         case .angularVelocity:
             UnitPresentation(symbol: "°/s", digits: 1, scale: 1)
@@ -155,6 +181,16 @@ enum ValueUnit: Sendable, Equatable, Hashable {
             case .metric: UnitPresentation(symbol: "km/h", digits: 1, scale: 3.6)
             case .imperial: UnitPresentation(symbol: "mph", digits: 1, scale: 2.236936292)
             }
+        case .verticalSpeed:
+            switch units.system {
+            case .metric: UnitPresentation(symbol: "m/s", digits: 1, scale: 1)
+            case .imperial: UnitPresentation(symbol: "ft/min", digits: 0, scale: 196.8503937)
+            }
+        case .temperature:
+            // To the degree: it is never known better than that.
+            units.usesFahrenheit
+                ? UnitPresentation(symbol: "°F", digits: 0, scale: 1.8, offset: 32)
+                : UnitPresentation(symbol: "°C", digits: 0, scale: 1)
         case .distance:
             switch units.system {
             case .metric: UnitPresentation(symbol: "km", digits: 2, scale: 0.001)

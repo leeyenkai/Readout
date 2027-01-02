@@ -6,7 +6,7 @@ import UIKit
 @MainActor
 @Observable
 final class LocationProvider: NSObject, SensorProvider {
-    let readings: Set<ReadingID> = [.coordinates, .gpsAltitude, .speed, .course, .locationAccuracy, .heading]
+    let readings: Set<ReadingID> = [.coordinates, .gpsAltitude, .speed, .course, .locationAccuracy, .sun, .heading]
     var output: ((ReadingID, SensorSample) -> Void)?
 
     /// Set from Settings; magnetic north needs no location permission (SPEC §3, reading 5).
@@ -79,8 +79,8 @@ final class LocationProvider: NSObject, SensorProvider {
 
     /// Every iPhone can locate itself, so the location group is always offered and the
     /// permission state decides what the tile shows. `locationServicesEnabled()` is not
-    /// asked: Apple documents it as blocking, and the hub resolves support for all 19
-    /// readings during launch (R-7). Services switched off device-wide reads as a refused
+    /// asked: Apple documents it as blocking, and the hub resolves support for every
+    /// reading during launch (R-7). Services switched off device-wide reads as a refused
     /// permission, which is what it amounts to, rather than as missing hardware.
     func isSupported(_ reading: ReadingID) -> Bool {
         switch reading {
@@ -185,11 +185,13 @@ final class LocationProvider: NSObject, SensorProvider {
     private func publish(_ location: CLLocation) {
         lastLocation = location
         let time = location.timestamp
-        if active.contains(.coordinates) {
-            let isValid = location.horizontalAccuracy >= 0
-            output?(.coordinates, SensorSample(
+        // How good the fix is comes first and where it is last, so that whoever is told of a
+        // position already has everything else about it: a live journey is coloured by them, and
+        // leaves out a position that is only a guess (R-79).
+        if active.contains(.locationAccuracy) {
+            output?(.locationAccuracy, SensorSample(
                 time: time,
-                values: isValid ? [location.coordinate.latitude, location.coordinate.longitude] : [.nan, .nan]
+                values: [location.horizontalAccuracy, location.verticalAccuracy].map { $0 >= 0 ? $0 : .nan }
             ))
         }
         // Core Location marks a figure it cannot give with a negative accuracy or value. Those
@@ -220,10 +222,23 @@ final class LocationProvider: NSObject, SensorProvider {
                 note: isValid ? nil : "No course while standing still"
             ))
         }
-        if active.contains(.locationAccuracy) {
-            output?(.locationAccuracy, SensorSample(
+        if active.contains(.sun), location.horizontalAccuracy >= 0 {
+            let sun = SunPosition.direction(
+                at: time,
+                latitude: location.coordinate.latitude,
+                longitude: location.coordinate.longitude
+            )
+            output?(.sun, SensorSample(
                 time: time,
-                values: [location.horizontalAccuracy, location.verticalAccuracy].map { $0 >= 0 ? $0 : .nan }
+                values: [sun.elevation, sun.azimuth],
+                note: "Towards \(ValueFormatting.cardinal(sun.azimuth))"
+            ))
+        }
+        if active.contains(.coordinates) {
+            let isValid = location.horizontalAccuracy >= 0
+            output?(.coordinates, SensorSample(
+                time: time,
+                values: isValid ? [location.coordinate.latitude, location.coordinate.longitude] : [.nan, .nan]
             ))
         }
     }

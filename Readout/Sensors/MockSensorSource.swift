@@ -81,6 +81,8 @@ final class MockSensorSource: SensorProvider {
         let fast = sin(phase * 3.1)
         let noise = Double.random(in: -0.02...0.02)
         let note = "Simulated"
+        let elapsed = Date.now.timeIntervalSince(startedAt)
+        let journey = MockJourney.moment(at: elapsed)
 
         switch reading {
         case .acceleration:
@@ -113,25 +115,38 @@ final class MockSensorSource: SensorProvider {
         case .heading:
             return SensorSample(values: [(phase * 6).truncatingRemainder(dividingBy: 360)], note: note)
         case .airPressure:
-            return SensorSample(values: [1_013.2 + slow * 1.5], note: note)
+            return SensorSample(values: [journey.pressure + noise], note: note)
         case .relativeAltitude:
-            return SensorSample(values: [slow * 4], note: note)
+            return SensorSample(values: [journey.altitude - MockJourney.bottom + noise * 5], note: note)
+        case .verticalSpeed:
+            return SensorSample(values: [journey.climb + noise], note: note)
+        case .oxygen:
+            return SensorSample(values: [journey.pressure / AltimeterProvider.seaLevelPressure * 100], note: note)
+        case .airTemperature:
+            // Worked out for real from the pressure and height above, here as on an iPhone.
+            return SensorSample(values: [.nan], note: note)
+        case .vibration:
+            return SensorSample(values: [0.03 + 0.012 * slow + abs(noise) * 0.5], note: note)
         case .soundLevel:
             return SensorSample(values: [48 + medium * 12 + Double.random(in: -2...2)], note: note)
         case .light:
             return SensorSample(values: [320 + fast * 180 + Double.random(in: -20...20)], note: note)
         case .coordinates:
-            return SensorSample(values: [1.3521 + slow * 0.0004, 103.8198 + medium * 0.0004], note: note)
+            return SensorSample(values: [journey.latitude, journey.longitude], note: note)
         case .gpsAltitude:
-            return SensorSample(values: [24 + slow * 3], note: note)
+            return SensorSample(values: [journey.altitude + 2.5 * sin(elapsed / 40)], note: note)
         case .speed:
-            return SensorSample(values: [max(0, 1.4 + medium * 1.2)], note: note)
+            return SensorSample(values: [max(0, journey.speed + medium * 0.2)], note: note)
         case .course:
-            return SensorSample(values: [(phase * 4 + 90).truncatingRemainder(dividingBy: 360)], note: note)
+            return SensorSample(values: [journey.course], note: note)
         case .locationAccuracy:
-            return SensorSample(values: [6 + abs(slow) * 8, 9 + abs(medium) * 10], note: note)
+            return SensorSample(values: [5 + abs(slow) * 3, 4 + abs(medium) * 2], note: note)
+        case .sun:
+            let sun = SunPosition.direction(at: .now, latitude: journey.latitude, longitude: journey.longitude)
+            return SensorSample(values: [sun.elevation, sun.azimuth], note: note)
+        case .movement:
+            return Movement.vehicle.sample(note: note)
         case .activity:
-            let elapsed = Date.now.timeIntervalSince(startedAt)
             return SensorSample(values: [(4_280 + elapsed * 2).rounded(), 3_120 + elapsed * 1.4, 7], note: note)
         case .cadence:
             return SensorSample(values: [112 + medium * 8, 560 + slow * 40], note: note)

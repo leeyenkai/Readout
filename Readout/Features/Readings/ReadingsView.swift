@@ -145,6 +145,8 @@ struct ReadingsView: View {
                             ? AnyShapeStyle(.secondary)
                             : AnyShapeStyle(.tint))
                         .padding(8)
+                        // The tile says it can be hidden; the eye was a second button saying so.
+                        .accessibilityHidden(true)
                 }
                 .contentShape(.rect(cornerRadius: Metrics.tileRadius))
                 .onTapGesture {
@@ -238,11 +240,14 @@ private struct GroupHeader: View {
         HStack(spacing: 6) {
             Image(systemName: group.symbol)
                 .font(.caption)
+                // VoiceOver read the symbol's own name, as a heading of its own.
+                .accessibilityHidden(true)
             Text(group.title)
                 .font(.subheadline.weight(.semibold))
             Spacer()
         }
         .foregroundStyle(.secondary)
+        .readableLevels()
         .padding(.top, 12)
         .padding(.bottom, 2)
         .textCase(nil)

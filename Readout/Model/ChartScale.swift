@@ -83,4 +83,37 @@ struct ChartScale: Equatable, Sendable {
         }
         return nice * magnitude
     }
+
+    /// Seconds between the marks along a recording's time axis: a step on the clock, where the
+    /// chart's own choice of every 500 seconds came out as 8:20, 16:40 and 25:00.
+    static func timeStep(for length: TimeInterval) -> TimeInterval {
+        let steps: [TimeInterval] = [
+            1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1_800, 3_600, 7_200, 10_800, 21_600, 43_200,
+        ]
+        return steps.first { length / $0 <= 5 } ?? 86_400
+    }
+
+    /// Opens out a range narrower than the reading is shown to, about its middle. The sun climbs
+    /// five thousandths of a degree in ten seconds, and a chart zoomed in on that made a
+    /// mountain of it, with four decimals beside each gridline.
+    static func widened(lowest: Double, highest: Double, digits: Int) -> (lowest: Double, highest: Double) {
+        let least = 2 * pow(10, Double(-digits))
+        guard highest - lowest < least else { return (lowest, highest) }
+        let middle = (lowest + highest) / 2
+        return (middle - least / 2, middle + least / 2)
+    }
+
+    /// How many decimal places an axis needs: none once its gridlines are whole units apart,
+    /// and at least one where they are closer than that.
+    static func digits(_ usual: Int, over span: Double) -> Int {
+        // As many as it takes to write the gap between gridlines. One was not always enough:
+        // a barometer at rest has them 0.02 hPa apart, all labelled 1,013.2.
+        let step = niceStep(for: span / 4)
+        let needed = (0...4).first { digits in
+            let scaled = step * pow(10, Double(digits))
+            return abs(scaled - scaled.rounded()) < 0.001
+        } ?? 4
+        if span >= 10 { return needed }
+        return max(usual, needed, span < 4 ? 1 : 0)
+    }
 }

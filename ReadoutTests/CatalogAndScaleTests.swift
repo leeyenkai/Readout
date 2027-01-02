@@ -15,10 +15,10 @@ struct ReadingCatalogTests {
         }
     }
 
-    @Test("The catalog holds the 19 readings of v1, with no duplicates")
+    @Test("The catalog holds every reading once")
     func catalogSize() {
-        #expect(ReadingCatalog.all.count == 19)
-        #expect(Set(ReadingCatalog.all.map(\.id)).count == 19)
+        #expect(ReadingCatalog.all.count == 25)
+        #expect(Set(ReadingCatalog.all.map(\.id)).count == 25)
     }
 
     @Test("Every group has readings, and they add up to the whole catalog")
@@ -106,7 +106,7 @@ struct ComparisonScaleTests {
         #expect(scale.nearest(to: 86)?.caution == true)
     }
 
-    /// "About the same as" has to be earned. Returning the nearest reference however far away
+    /// "Closest match" has to be earned. Returning the nearest reference however far away
     /// it was had the battery reading call 50% about the same as the Low Power Mode prompt at
     /// 20%, and a phone sitting still about the same as a car pulling away (P-2).
     @Test("A value close to nothing on the bar is compared to nothing")

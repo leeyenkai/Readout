@@ -18,11 +18,12 @@
 
 <table align="center">
   <tr>
-    <td align="center"><img src="docs/screenshots/readings.png" width="140" alt="The readings grid"><br><sub>Readings</sub></td>
-    <td align="center"><img src="docs/screenshots/attitude.png" width="140" alt="The phone drawn in 3D"><br><sub>Attitude, in 3D</sub></td>
-    <td align="center"><img src="docs/screenshots/detail.png" width="140" alt="A reading's chart and statistics"><br><sub>Chart and stats</sub></td>
-    <td align="center"><img src="docs/screenshots/compass.png" width="140" alt="The compass"><br><sub>Compass</sub></td>
-    <td align="center"><img src="docs/screenshots/sound-meter.png" width="140" alt="The sound meter"><br><sub>Sound meter</sub></td>
+    <td align="center"><img src="docs/screenshots/readings.png" width="128" alt="The readings grid"><br><sub>Readings</sub></td>
+    <td align="center"><img src="docs/screenshots/journey.png" width="128" alt="A mountain journey, its route coloured by height above its chart"><br><sub>A journey</sub></td>
+    <td align="center"><img src="docs/screenshots/attitude.png" width="128" alt="The phone drawn in 3D"><br><sub>Attitude, in 3D</sub></td>
+    <td align="center"><img src="docs/screenshots/detail.png" width="128" alt="A reading's chart and statistics"><br><sub>Chart and stats</sub></td>
+    <td align="center"><img src="docs/screenshots/compass.png" width="128" alt="The compass"><br><sub>Compass</sub></td>
+    <td align="center"><img src="docs/screenshots/sound-meter.png" width="128" alt="The sound meter"><br><sub>Sound meter</sub></td>
   </tr>
 </table>
 
@@ -30,13 +31,15 @@
 
 ## Features
 
-- **19 live readings** across motion, environment, location and the device itself — each with
+- **25 live readings** across motion, environment, location and the device itself — each with
   a chart, min/max/average, a plain-English explainer and everyday comparisons
   ("60 dB is a conversation; 85 dB is heavy traffic").
 - **Five instruments** — Attitude (your phone in 3D, turning as it does), a spirit level, a
   compass, a sound meter and a light meter.
-- **Recording** — log any readings at 1, 10 or 50 Hz, watch them as they run, see the route a
-  journey took, and export CSV. A recording that logs your position carries on in your pocket.
+- **Journeys** — log a trip in one tap and see it on the map, live and afterwards, coloured by
+  height, air pressure, speed or any other reading. Drag along a chart to see where it happened.
+- **Recording** — log any readings at 1, 10 or 50 Hz, watch them as they run, and export CSV. A
+  recording that logs your position carries on in your pocket.
 - **Calibration** against a reference sound or lux meter, if you own one.
 - **True black by default**, seven themes and an interface size; every animation respects
   Reduce Motion.
@@ -46,14 +49,15 @@
 
 | Group | Readings |
 | --- | --- |
-| Motion | Acceleration, rotation rate, orientation, magnetic field, heading |
-| Environment | Air pressure, relative altitude, sound level, light |
-| Location | Coordinates, GPS altitude, speed, course, accuracy |
-| Device & activity | Steps/distance/floors, cadence and pace, proximity, battery, thermal state |
+| Motion | Acceleration, rotation rate, orientation, magnetic field, heading, vibration |
+| Environment | Air pressure, relative altitude, vertical speed, air temperature (on a climb), oxygen, sound level, light |
+| Location | Coordinates, GPS altitude, speed, course, accuracy, the sun's position |
+| Device & activity | Steps/distance/floors, cadence and pace, movement, proximity, battery, thermal state |
 
-iOS exposes neither the ambient light sensor nor air temperature. Light is estimated from the
-camera's exposure, so it carries a "≈"; "Phone heat" is the device's own thermal state, not the
-room's.
+iOS exposes neither the ambient light sensor nor a thermometer. Light is estimated from the
+camera's exposure, so it carries a "≈". Air temperature is worked out from how air pressure falls
+with height, so it needs a climb of 300 to 600 m, says how far out it may be, and is blank on the
+flat. "Phone heat" is the device's own thermal state, not the room's.
 
 </details>
 
@@ -101,10 +105,12 @@ xcodebuild -project Readout.xcodeproj -scheme Readout \
 
 ## Status
 
-**v0.6.2.** Everything above is built and tested in the Simulator, and CI builds and tests
-every push. Its first run on a physical iPhone crashed, which v0.6.2 fixes along with what a full
-review for the same kind of fault turned up; the on-device checklist that gates 1.0 is in [`docs/RELEASE.md`](docs/RELEASE.md) §3. There is no plan to put it on the
-App Store; it is made to be shared, as an `.ipa` or as source.
+**v0.7.0.** Everything above is built and tested in the Simulator, and CI builds and tests
+every push. Its first run on a physical iPhone crashed; v0.6.2 fixed that and what a full review
+for the same kind of fault turned up. Neither that fix nor the journeys and air temperature new in
+v0.7.0 have been confirmed on an iPhone yet; the checklist that gates 1.0 is in
+[`docs/RELEASE.md`](docs/RELEASE.md) §3. There is no plan to put it on the App Store; it is made
+to be shared, as an `.ipa` or as source.
 
 ## Documentation
 

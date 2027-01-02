@@ -14,17 +14,12 @@ struct StatsPanel: View {
                     withReadoutAnimation { hub.resetStats(descriptor.id) }
                 }
                 .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tint)
             }
 
             let buffer = hub.buffer(descriptor.id)
             ForEach(Array(descriptor.channels.enumerated()), id: \.offset) { index, channel in
-                HStack(spacing: 0) {
-                    if descriptor.channels.count > 1 {
-                        Text(channel.name)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(channel.axis?.colour ?? .secondary)
-                            .frame(minWidth: 44, alignment: .leading)
-                    }
+                ChannelStatsRow(name: descriptor.channels.count > 1 ? channel.name : nil, axis: channel.axis) {
                     let stats = buffer.stats(channel: index)
                     statistic("Min", stats?.minimum, channel: channel)
                     statistic("Max", stats?.maximum, channel: channel)
@@ -60,11 +55,13 @@ struct ComparisonPanel: View {
 
             Group {
                 if let nearest = currentValue.flatMap(scale.nearest(to:)) {
-                    Text("About the same as \(nearest.label.lowercased())")
+                    // The label as it is written: put into a sentence it lost its capitals
+                    // ("top of everest") and wanted an article ("the same as lift").
+                    Text("Closest match: \(nearest.label)")
                         .foregroundStyle(nearest.caution ? .orange : .primary)
                         .id(nearest.label)
                 } else {
-                    Text("Between the everyday references")
+                    Text(scale.placement(of: currentValue))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -75,12 +72,12 @@ struct ComparisonPanel: View {
             FlowRow(spacing: 6) {
                 ForEach(scale.references) { reference in
                     let formatted = ValueFormatting.format(reference.value, unit: unit, units: units)
-                    Text("\(formatted.spoken) \(reference.label.lowercased())")
+                    Text("\(formatted.spoken) · \(reference.label)")
                         .font(.caption2)
-                        .foregroundStyle(reference.caution ? .orange : .secondary)
+                        .foregroundStyle(reference.caution ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background(.quaternary.opacity(0.5), in: .capsule)
+                        .background(.faintFill, in: .capsule)
                 }
             }
         }
@@ -104,7 +101,7 @@ struct ComparisonBar: View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(.quaternary)
+                    .fill(.faintFill)
                     .frame(height: 8)
 
                 ForEach(scale.references) { reference in

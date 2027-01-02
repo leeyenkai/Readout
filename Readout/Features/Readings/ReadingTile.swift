@@ -48,7 +48,7 @@ struct ReadingTile: View {
         .padding(12)
         .frame(height: height, alignment: .top)
         .contentShape(.rect(cornerRadius: Metrics.tileRadius))
-        .glassEffect(.regular, in: .rect(cornerRadius: Metrics.tileRadius))
+        .readoutGlass(radius: Metrics.tileRadius)
         .opacity(isDimmed ? 0.45 : 1)
         .scaleEffect(isDimmed ? 0.97 : 1)
         .accessibilityElement(children: .combine)
@@ -70,7 +70,7 @@ struct ReadingTile: View {
         case .needsPermission: 0
         case .denied: 1
         case .unavailable: 2
-        case .live, .ready: sample == nil ? 3 : 4
+        case .live, .ready: sample == nil ? 3 : (pendingNote == nil ? 4 : 5)
         }
     }
 
@@ -96,7 +96,9 @@ struct ReadingTile: View {
     private var liveValue: some View {
         if case .coordinates = descriptor.tile, let sample, sample.values.count >= 2 {
             coordinates(sample)
-        } else if let sample, let formatted = formattedValue(sample) {
+        } else if let pending = pendingNote {
+            TileState(symbol: "hourglass", text: pending)
+        } else if let sample, let formatted = formattedValue(sample)?.joined {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(formatted.text)
                         .font(.system(.title2, design: .rounded, weight: .semibold))
@@ -120,6 +122,13 @@ struct ReadingTile: View {
         } else {
             TileState(symbol: "ellipsis", text: "Waiting…")
         }
+    }
+
+    /// What the reading is waiting for, where its sensors are running and it has no figure yet.
+    private var pendingNote: String? {
+        guard let note = descriptor.pendingNote, let sample,
+              descriptor.summaryValue(sample)?.isFinite != true else { return nil }
+        return note
     }
 
     /// Latitude over longitude. The pair does not fit a half-width tile on one line, and a
@@ -159,7 +168,7 @@ struct ReadingTile: View {
             )
         case .channel, .magnitude:
             guard let value = descriptor.summaryValue(sample) else { return nil }
-            let prefix = descriptor.estimateNote == nil ? "" : "≈"
+            let prefix = descriptor.estimateNote == nil || !value.isFinite ? "" : "≈"
             let formatted = ValueFormatting.format(value, unit: descriptor.summaryUnit, units: units)
             return ValueFormatting.Formatted(text: prefix + formatted.text, symbol: formatted.symbol)
         }
@@ -171,7 +180,9 @@ struct ReadingTile: View {
         case .denied: "Permission refused. Allow in Settings."
         case .unavailable: "Not available on this iPhone."
         case .live, .ready:
-            if let sample, let formatted = formattedValue(sample) {
+            if let pendingNote {
+                pendingNote
+            } else if let sample, let formatted = formattedValue(sample) {
                 formatted.spoken
             } else {
                 descriptor.activation == .onDemand && availability != .live ? "Tap to measure" : "Waiting for a reading"

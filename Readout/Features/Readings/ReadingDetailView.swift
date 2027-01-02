@@ -75,15 +75,25 @@ struct ReadingDetailView: View {
 
             readingControls
 
-            if descriptor.isChartable {
+            // Until there is a value, an empty chart, three dashes and a scale with no marker on
+            // it say less than the line above them does.
+            if !isPending, descriptor.isChartable {
                 ReadingChartPanel(descriptor: descriptor, units: settings.displayUnits)
                 StatsPanel(descriptor: descriptor, units: settings.displayUnits)
             }
 
-            if let comparisons = descriptor.comparisons {
+            if !isPending, let comparisons = descriptor.comparisons {
                 ComparisonPanel(descriptor: descriptor, scale: comparisons, units: settings.displayUnits)
             }
         }
+    }
+
+    /// Whether the reading is still gathering what it takes to answer, and has not answered
+    /// since this was opened. Only the readings that can be: the rest are not asked, or every
+    /// sample would redraw the whole screen (R-65).
+    private var isPending: Bool {
+        guard descriptor.pendingNote != nil, hub.buffer(reading).stats(channel: 0) == nil else { return false }
+        return hub.sample(reading).flatMap(descriptor.summaryValue)?.isFinite != true
     }
 
     /// The few controls that belong to one reading, beside the value they change.
@@ -179,6 +189,22 @@ private struct LiveValuePanel: View {
                     .multilineTextAlignment(.center)
                     .frame(minHeight: 60)
                     .transition(.blurReplace)
+            } else if descriptor.pendingNote != nil, let sample = hub.sample(descriptor.id),
+                      descriptor.summaryValue(sample)?.isFinite != true {
+                VStack(spacing: 10) {
+                    Image(systemName: "hourglass")
+                        .font(.system(size: 34))
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                    Text(sample.note ?? "Waiting for a reading…")
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                    Text(descriptor.source)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .transition(.blurReplace)
             } else if let sample = hub.sample(descriptor.id) {
                 values(for: sample)
                     .transition(.blurReplace)
@@ -232,15 +258,17 @@ private struct LiveValuePanel: View {
                     }
                 }
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 20) {
                     ForEach(Array(descriptor.channels.enumerated()), id: \.offset) { index, channel in
-                        if index > 0 {
-                            Text("·")
-                                .font(.title3)
-                                .foregroundStyle(.tertiary)
-                                .padding(.horizontal, 6)
+                        VStack(spacing: 2) {
+                            singleValue(channel: channel, value: sample.value(index))
+                            // Two angles, or two distances, say nothing until they are named.
+                            if descriptor.channels.count > 1 {
+                                Text(channel.name)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
-                        singleValue(channel: channel, value: sample.value(index))
                     }
                 }
             }
@@ -251,21 +279,27 @@ private struct LiveValuePanel: View {
         VStack(spacing: 2) {
             Text(channel.name)
                 .font(.caption2.weight(.bold))
-                .foregroundStyle(channel.axis?.colour ?? .secondary)
-            Text(formatted(value, channel: channel).text)
+                .foregroundStyle(channel.axis.map { AnyShapeStyle($0.colour) } ?? AnyShapeStyle(.secondary))
+            let shown = formatted(value, channel: channel).joined
+            Text(shown.text)
                 .readoutValue(size: 28)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            Text(formatted(value, channel: channel).symbol)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+            if !shown.symbol.isEmpty {
+                Text(shown.symbol)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
     private func singleValue(channel: ReadingChannel, value: Double?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            let text = (descriptor.estimateNote == nil ? "" : "≈") + formatted(value, channel: channel).text
+            // No "≈" before a dash: about nothing is not a value.
+            let isEstimate = descriptor.estimateNote != nil && value?.isFinite == true
+            let shown = formatted(value, channel: channel).joined
+            let text = (isEstimate ? "≈" : "") + shown.text
             Text(text)
                 .readoutValue(size: 48)
                 .monospacedDigit()
@@ -274,7 +308,7 @@ private struct LiveValuePanel: View {
                 .motion(.readoutSnappy, value: descriptor.updatesSlowly ? text : "")
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
-            Text(formatted(value, channel: channel).symbol)
+            Text(shown.symbol)
                 .font(.title3)
                 .foregroundStyle(.secondary)
         }

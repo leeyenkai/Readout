@@ -99,7 +99,7 @@ struct CompassToolView: View {
                 Circle()
                     .fill(.white.opacity(0.03))
                 Circle()
-                    .stroke(.quaternary, lineWidth: 1.5)
+                    .stroke(.faintFill, lineWidth: 1.5)
 
                 CompassDial(radius: radius, heading: dialAngle)
                     .rotationEffect(.degrees(-dialAngle))

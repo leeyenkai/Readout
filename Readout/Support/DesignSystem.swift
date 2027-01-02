@@ -27,8 +27,30 @@ extension View {
         self
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: alignment)
-            .glassEffect(.regular, in: .rect(cornerRadius: Metrics.cardRadius))
+            .readoutGlass(radius: Metrics.cardRadius)
     }
+
+    /// The glass a card or tile is made of, with the quieter text on it kept readable.
+    ///
+    /// Glass fades the system's secondary grey until it is about 3:1 against the card, too
+    /// faint for the small labels that say what each number is. Setting the levels here means
+    /// `.secondary` still means "quieter" everywhere, at better than 4.5:1 (R-52).
+    func readoutGlass(radius: CGFloat) -> some View {
+        self
+            .readableLevels()
+            .glassEffect(.regular, in: .rect(cornerRadius: radius))
+    }
+
+    /// The same levels for text on something else that fades the system's: a tinted backdrop,
+    /// or a material over a map.
+    func readableLevels() -> some View {
+        foregroundStyle(Color.primary, Color.primary.opacity(0.66), Color.primary.opacity(0.4))
+    }
+}
+
+extension ShapeStyle where Self == Color {
+    /// The wash behind a pill, a bar's track or an inset, on a card of either appearance.
+    static var faintFill: Color { .primary.opacity(0.13) }
 }
 
 /// The scroll view, spacing, margins and theme every full screen sits in.
@@ -132,6 +154,41 @@ struct InstrumentControls<Content: View>: View {
         .buttonStyle(.glass)
         .font(.subheadline.weight(.medium))
         .frame(maxWidth: .infinity)
+    }
+}
+
+extension View {
+    /// Stops the labels inside a chart or a plot growing past where they have room. They ran
+    /// into each other at the accessibility sizes; the figures beside a chart still grow, and
+    /// VoiceOver has the chart's own audio graph (R-52).
+    func chartTypeSize() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+}
+
+/// One channel's name and its figures: side by side, or the name on a line of its own once the
+/// text is too large for both (R-52).
+struct ChannelStatsRow<Content: View>: View {
+    /// Left out where the reading has only the one channel.
+    let name: String?
+    let axis: Axis?
+    @ViewBuilder let content: Content
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 0))
+        layout {
+            if let name {
+                Text(name)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(axis.map { AnyShapeStyle($0.colour) } ?? AnyShapeStyle(.secondary))
+                    .frame(minWidth: 44, alignment: .leading)
+            }
+            HStack(spacing: 0) { content }
+        }
     }
 }
 

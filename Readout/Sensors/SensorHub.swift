@@ -32,6 +32,8 @@ final class SensorHub {
     private let altimeter = AltimeterProvider()
     private let pedometer = PedometerProvider()
     private let device = DeviceProvider()
+    private let movement = MovementProvider()
+    private let airTemperature = AirTemperatureProvider()
     private let mock = MockSensorSource()
 
     /// The outstanding leases per reading and the rate each one asked for, so a view wanting
@@ -43,6 +45,9 @@ final class SensorHub {
     /// probing for it is expensive enough to matter: `DeviceProvider` switches proximity
     /// monitoring on and off to test for it, and Core Location's check can block (R-7).
     private var providersBySupportedReading: [ReadingID: any SensorProvider] = [:]
+    /// What a running reading that is worked out from others holds on them, given back when it
+    /// stops. Ordinary leases, so the inputs start, stop and share like any other reading.
+    private var inputLeases: [ReadingID: [SensorLease]] = [:]
     private var isSuspended = false
     private let settings: AppSettings
 
@@ -51,7 +56,9 @@ final class SensorHub {
         cells = Dictionary(uniqueKeysWithValues: ReadingID.allCases.map { reading in
             (reading, ReadingCell(wraps: ReadingCatalog.descriptor(reading).channelWraps))
         })
-        let providers: [any SensorProvider] = [motion, altimeter, pedometer, location, audio, light, device]
+        let providers: [any SensorProvider] = [
+            motion, altimeter, pedometer, location, audio, light, device, movement, airTemperature,
+        ]
         for provider in providers {
             for reading in provider.readings {
                 providersByReading[reading] = provider
@@ -89,7 +96,15 @@ final class SensorHub {
             }
             #endif
         }
+        // Worked out by the same code everywhere, from whichever inputs the device has (R-88).
+        let hasInputs = AirTemperatureProvider.inputs.allSatisfy { providersBySupportedReading[$0] != nil }
+        providersBySupportedReading[.airTemperature] = hasInputs ? airTemperature : nil
         apply(settings)
+    }
+
+    /// The readings another one is worked out from, which have to run whenever it does.
+    private func inputs(of reading: ReadingID) -> [ReadingID] {
+        reading == .airTemperature ? AirTemperatureProvider.inputs : []
     }
 
     // MARK: - Settings
@@ -127,6 +142,7 @@ final class SensorHub {
         if held.isEmpty {
             running[lease.reading]?.stop(lease.reading)
             running[lease.reading] = nil
+            inputLeases.removeValue(forKey: lease.reading)?.forEach(release)
             // The front camera is the Light meter's own choice and ends with the last thing
             // using it. Left selected, the Light reading and its calibration quietly metered
             // from the wrong side of the phone (R-67).
@@ -161,6 +177,7 @@ final class SensorHub {
     func suspend(keeping kept: Set<ReadingID> = []) {
         guard !isSuspended else { return }
         isSuspended = true
+        let kept = kept.union(kept.flatMap(inputs))
         for (reading, provider) in running where !kept.contains(reading) {
             provider.stop(reading)
             running[reading] = nil
@@ -199,7 +216,8 @@ final class SensorHub {
 
     /// Starts every leased reading that is allowed to run and is not running yet.
     private func restartLeases() {
-        for reading in leases.keys where !isActive(reading) {
+        // A copy, because a reading worked out from others takes leases of its own as it starts.
+        for reading in Array(leases.keys) where !isActive(reading) {
             startIfNeeded(reading)
         }
     }
@@ -210,6 +228,10 @@ final class SensorHub {
         guard let provider = provider(for: reading) else { return }
         provider.start(reading, rate: rate)
         running[reading] = provider
+        let inputs = inputs(of: reading)
+        if !inputs.isEmpty, inputLeases[reading] == nil {
+            inputLeases[reading] = inputs.map { activate($0) }
+        }
     }
 
     private func requestedRate(_ reading: ReadingID) -> ActivationRate? {
@@ -220,15 +242,34 @@ final class SensorHub {
 
     func availability(_ reading: ReadingID) -> ReadingAvailability {
         guard provider(for: reading) != nil else { return .unavailable }
-        if let permission = ReadingCatalog.descriptor(reading).permission,
-           !isPermissionBypassed {
-            switch permissions.status(of: permission) {
-            case .notDetermined: return .needsPermission(permission)
-            case .denied: return .denied(permission)
-            case .granted: break
+        if !isPermissionBypassed {
+            let needed = ReadingCatalog.descriptor(reading).permissions
+            // A refusal first: with one of two refused, asking for the other gets nobody anywhere.
+            if let refused = needed.first(where: { permissions.status(of: $0) == .denied }) {
+                return .denied(refused)
+            }
+            if let missing = needed.first(where: { permissions.status(of: $0) == .notDetermined }) {
+                return .needsPermission(missing)
             }
         }
         return isActive(reading) ? .live : .ready
+    }
+
+    /// Every permission these readings are still waiting to ask for, in the order asked.
+    func undecidedPermissions(for readings: some Collection<ReadingID>) -> [SensorPermission] {
+        guard !isPermissionBypassed else { return [] }
+        let needed = Set(readings
+            .filter { provider(for: $0) != nil }
+            .flatMap { ReadingCatalog.descriptor($0).permissions })
+        return SensorPermission.allCases.filter {
+            needed.contains($0) && permissions.status(of: $0) == .notDetermined
+        }
+    }
+
+    /// Which of a reading's permissions have not been granted.
+    func missingPermissions(for reading: ReadingID) -> [SensorPermission] {
+        guard !isPermissionBypassed else { return [] }
+        return ReadingCatalog.descriptor(reading).permissions.filter { !permissions.status(of: $0).isGranted }
     }
 
     /// Readings this device can show at all, in catalog order (R-7, R-21).
@@ -354,6 +395,7 @@ final class SensorHub {
         guard let cell = cells[reading] else { return }
         cell.sample = sample
         sampleObserver?(reading, sample)
+        airTemperature.consume(reading, sample)
         // Asked first, so a sample the buffer would drop is not a change to it: anything
         // observing the history redraws at the history's 10 Hz, not at the provider's rate.
         guard cell.buffer.accepts(sample) else { return }

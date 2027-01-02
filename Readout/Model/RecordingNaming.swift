@@ -14,7 +14,9 @@ enum RecordingNaming {
     }
 
     static func name(when: String, readings: [ReadingID]) -> String {
-        let summary = readingSummary(readings)
+        // A list of the sensors is no name for a trip, and every one would read the same.
+        let isJourney = readings.contains(.coordinates) && readings.count >= 4
+        let summary = isJourney ? "Journey" : readingSummary(readings)
         return summary.isEmpty ? when : "\(when) · \(summary)"
     }
 

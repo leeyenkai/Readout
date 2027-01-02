@@ -1,14 +1,20 @@
 import CoreMotion
 import Foundation
 
-/// Air pressure and the change in altitude since this reading started (R-6, R-7 in SPEC §3).
+/// Air pressure and the change in altitude since this reading started (SPEC §3, readings 6
+/// and 7), and what follows from them: vertical speed and the oxygen in the air (R-89).
 @MainActor
 final class AltimeterProvider: SensorProvider {
-    let readings: Set<ReadingID> = [.airPressure, .relativeAltitude]
+    let readings: Set<ReadingID> = [.airPressure, .relativeAltitude, .verticalSpeed, .oxygen]
     var output: ((ReadingID, SensorSample) -> Void)?
 
     private let altimeter = CMAltimeter()
     private var active: Set<ReadingID> = []
+    /// Long enough to smooth out the barometer's own flicker, short enough to feel live.
+    private var heights = RollingWindow(length: 10)
+
+    /// Average pressure at sea level, in hectopascal.
+    nonisolated static let seaLevelPressure = 1_013.25
 
     func isSupported(_ reading: ReadingID) -> Bool {
         CMAltimeter.isRelativeAltitudeAvailable()
@@ -31,6 +37,8 @@ final class AltimeterProvider: SensorProvider {
         active.remove(reading)
         if active.isEmpty {
             altimeter.stopRelativeAltitudeUpdates()
+            // The next start measures from a new zero, which is not a climb from this one.
+            heights.removeAll()
         }
     }
 
@@ -45,6 +53,21 @@ final class AltimeterProvider: SensorProvider {
                 time: time,
                 values: [data.relativeAltitude.doubleValue],
                 note: "Since this reading started"
+            ))
+        }
+        heights.add(data.relativeAltitude.doubleValue, at: time)
+        if active.contains(.verticalSpeed) {
+            output?(.verticalSpeed, SensorSample(
+                time: time,
+                values: [heights.rate ?? .nan],
+                note: heights.rate == nil ? "Settling" : nil
+            ))
+        }
+        if active.contains(.oxygen) {
+            output?(.oxygen, SensorSample(
+                time: time,
+                values: [data.pressure.doubleValue * 10 / Self.seaLevelPressure * 100],
+                note: "Compared with sea level"
             ))
         }
     }

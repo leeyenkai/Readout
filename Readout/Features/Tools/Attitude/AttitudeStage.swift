@@ -19,6 +19,10 @@ struct AttitudeStage: View {
             content.camera = .virtual
             let environment = await StudioLighting.environment()
             stage.install(into: &content, environment: environment, accent: UIColor(accent))
+        } placeholder: {
+            // Left to itself it puts a spinner in the corner of the card for the moment the
+            // model takes. The glow behind it is waiting enough.
+            Color.clear
         }
         .gesture(
             DragGesture(minimumDistance: 2)

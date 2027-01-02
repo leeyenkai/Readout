@@ -22,9 +22,10 @@ final class RecordingService {
     private(set) var elapsed: TimeInterval = 0
     /// What the session has written so far, for the limit and the bar's warning (Q-4).
     private(set) var byteCount = 0
-    /// The journey so far, where the session is logging coordinates, for the live view's
-    /// route (R-76, R-79). Thinned as it grows; the CSV keeps every fix regardless.
-    private(set) var route: [RecordedCoordinate] = []
+    /// The journey so far, where the session is logging coordinates, for the live view's map
+    /// (R-76, R-79, R-90). Thinned as it grows; the CSV keeps every fix regardless.
+    private(set) var tracker = JourneyTracker()
+    var journey: Journey { tracker.journey }
 
     /// Set when a recording could not start, was cut short, or could not be saved.
     var failure: RecordingFailure?
@@ -51,9 +52,6 @@ final class RecordingService {
     private var sessionIdentifier: UUID?
     private var timer: Timer?
     private var ticksSinceCheckpoint = 0
-    /// Fixes between the ones the drawn route keeps. Doubles each time it fills up.
-    private var routeStride = 1
-    private(set) var routeFixesSeen = 0
 
     /// How often the bar's numbers are refreshed and the row buffers are flushed.
     private static let tickInterval: TimeInterval = 0.5
@@ -61,8 +59,8 @@ final class RecordingService {
     /// metadata a recovered session is rebuilt from, so a crash costs at most this much of it.
     private static let ticksPerCheckpoint = 4
 
-    /// How many fixes the drawn route holds before it is halved.
-    private static let maximumRouteFixes = 2_000
+    /// A sensor silent for longer than this has nothing to say about where the phone is now.
+    private static let freshness: TimeInterval = 10
 
     /// The limit the running session was started under, so changing the setting mid-recording
     /// cannot move the goalposts under a session already in progress (Q-4, R-80).
@@ -108,7 +106,8 @@ final class RecordingService {
         guard hub.canRecordInBackground else { return .stopsWithoutLocation }
         return BackgroundRecording.verdict(
             for: readings,
-            isLocationGranted: hub.permissions.status(of: .locationWhenInUse).isGranted
+            isLocationGranted: hub.permissions.status(of: .locationWhenInUse).isGranted,
+            isLocationUndecided: hub.permissions.status(of: .locationWhenInUse) == .notDetermined
         )
     }
 
@@ -138,9 +137,8 @@ final class RecordingService {
         let available = store.availableBytes()
         if let available, available < Int64(limit.minimumFreeBytes) {
             report(.init(kind: .couldNotStart, message: """
-                There is not enough free space on this iPhone for a recording. A \
-                \(limit.title.lowercased()) session needs room for \
-                \(limit.minimumFreeBytes.formatted(.byteCount(style: .file))).
+                There is not enough free space on this iPhone for a recording. With your \
+                recording limit it needs \(limit.minimumFreeBytes.formatted(.byteCount(style: .file))) free.
                 """))
             return
         }
@@ -175,9 +173,7 @@ final class RecordingService {
         elapsed = 0
         byteCount = 0
         ticksSinceCheckpoint = 0
-        route = []
-        routeStride = 1
-        routeFixesSeen = 0
+        tracker = JourneyTracker()
         writeCheckpoint()
         for reading in ordered {
             leases.append(hub.activate(reading, rate: rate.activationRate))
@@ -261,7 +257,7 @@ final class RecordingService {
         readings = []
         elapsed = 0
         byteCount = 0
-        route = []
+        tracker = JourneyTracker()
         backgroundVerdict = .stopsWithoutLocation
     }
 
@@ -328,28 +324,27 @@ final class RecordingService {
         }
     }
 
-    /// Keeps the journey so far, so the live view can draw it as it happens (R-76, R-79).
-    ///
-    /// Thinned as it grows, the same way a finished session's series is: a route being
-    /// watched on screen wants the shape of the journey, not every fix of a twelve-hour one.
-    /// The CSV on disk keeps all of them regardless — this is only what is drawn.
+    /// Adds a position to the journey so far, with what the other readings being logged say at
+    /// that moment, so the live map can be coloured by them as it grows (R-79, R-90).
     private func trackRoute(_ sample: SensorSample, startedAt: Date) {
         guard sample.values.count >= 2 else { return }
-        defer { routeFixesSeen += 1 }
-        guard routeFixesSeen % routeStride == 0 else { return }
-
-        let fix = RecordedCoordinate(
-            index: routeFixesSeen,
+        // The same rule the finished journey keeps, or the map would lose a spike, and the
+        // distance a mile, on saving.
+        if readings.contains(.locationAccuracy), let accuracy = hub.sample(.locationAccuracy),
+           abs(accuracy.time.timeIntervalSince(sample.time)) < 0.5,
+           let error = accuracy.value(0), error > JourneyBuilder.worstAccuracy { return }
+        var values: [ReadingID: Double] = [:]
+        for reading in readings where Journey.metrics.contains(reading) {
+            guard let latest = hub.sample(reading),
+                  abs(latest.time.timeIntervalSince(sample.time)) <= Self.freshness else { continue }
+            values[reading] = ReadingCatalog.descriptor(reading).summaryValue(latest)
+        }
+        tracker.add(
             elapsed: sample.time.timeIntervalSince(startedAt),
             latitude: sample.values[0],
-            longitude: sample.values[1]
+            longitude: sample.values[1],
+            values: values
         )
-        guard fix.isValid else { return }
-        route.append(fix)
-        if route.count >= Self.maximumRouteFixes {
-            route = stride(from: 0, to: route.count, by: 2).map { route[$0] }
-            routeStride *= 2
-        }
     }
 
     private func startTicking() {

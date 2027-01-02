@@ -7,7 +7,7 @@ import simd
 @MainActor
 @Observable
 final class MotionProvider: SensorProvider {
-    let readings: Set<ReadingID> = [.acceleration, .rotationRate, .orientation, .magneticField]
+    let readings: Set<ReadingID> = [.acceleration, .rotationRate, .orientation, .magneticField, .vibration]
     var output: ((ReadingID, SensorSample) -> Void)?
 
     /// Acceleration hides gravity by default; the detail view can put it back (R-30).
@@ -34,17 +34,22 @@ final class MotionProvider: SensorProvider {
     /// What device motion may measure yaw from. Lowered when Core Motion refuses, so the
     /// stream is not asked for the same thing again until it next starts from scratch.
     private var bestReference = Reference.trueNorth
+    /// The pushes of the last two seconds. How strong they are on average comes out the same
+    /// at 10 samples a second as at 50, so vibration never asks for a faster stream.
+    private var shaking = RollingWindow(length: 2)
 
     private enum Reference {
         case trueNorth, magneticNorth, arbitrary
     }
 
     /// The readings Core Motion's one device-motion stream supplies.
-    nonisolated private static let deviceMotionReadings: Set<ReadingID> = [.acceleration, .orientation, .magneticField]
+    nonisolated private static let deviceMotionReadings: Set<ReadingID> = [
+        .acceleration, .orientation, .magneticField, .vibration,
+    ]
 
     func isSupported(_ reading: ReadingID) -> Bool {
         switch reading {
-        case .acceleration, .orientation: manager.isDeviceMotionAvailable
+        case .acceleration, .orientation, .vibration: manager.isDeviceMotionAvailable
         case .rotationRate: manager.isGyroAvailable
         case .magneticField: manager.isMagnetometerAvailable
         default: false
@@ -56,7 +61,7 @@ final class MotionProvider: SensorProvider {
         active.insert(reading)
         rates[reading] = rate
         switch reading {
-        case .acceleration, .orientation, .magneticField:
+        case .acceleration, .orientation, .magneticField, .vibration:
             // Setting the interval on every start, as this used to, let whichever reading
             // started last decide for both: a 50 Hz recording of acceleration dropped to
             // 10 Hz when the grid took its lease on orientation.
@@ -76,7 +81,7 @@ final class MotionProvider: SensorProvider {
         active.remove(reading)
         rates[reading] = nil
         switch reading {
-        case .acceleration, .orientation, .magneticField:
+        case .acceleration, .orientation, .magneticField, .vibration:
             if let interval = Self.deviceMotionInterval(for: rates) {
                 manager.deviceMotionUpdateInterval = interval
             } else {
@@ -87,6 +92,7 @@ final class MotionProvider: SensorProvider {
                 gravity = nil
                 attitude = nil
                 userAcceleration = nil
+                shaking.removeAll()
             }
         case .rotationRate:
             manager.stopGyroUpdates()
@@ -189,6 +195,12 @@ final class MotionProvider: SensorProvider {
                 values: values,
                 note: includesGravity ? "Including gravity" : "Gravity removed"
             ))
+        }
+        if active.contains(.vibration) {
+            shaking.add((user.x * user.x + user.y * user.y + user.z * user.z).squareRoot(), at: time)
+            if let strength = shaking.strength {
+                output?(.vibration, SensorSample(time: time, values: [strength]))
+            }
         }
         if active.contains(.orientation) {
             output?(.orientation, SensorSample(time: time, values: [

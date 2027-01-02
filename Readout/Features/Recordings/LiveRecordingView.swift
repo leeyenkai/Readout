@@ -16,6 +16,8 @@ struct LiveRecordingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.themeAccent) private var accent
 
+    @State private var focus = JourneyFocus()
+
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
     var body: some View {
@@ -24,8 +26,17 @@ struct LiveRecordingView: View {
                 VStack(spacing: Metrics.stackSpacing) {
                     summary
 
-                    if !recorder.route.isEmpty {
-                        RoutePanel(route: recorder.route, positionCount: recorder.routeFixesSeen)
+                    if !recorder.journey.isEmpty {
+                        JourneyPanel(
+                            journey: recorder.journey,
+                            positionCount: recorder.tracker.count,
+                            isLive: true,
+                            focus: focus
+                        )
+                        .transition(.blurReplace)
+                    } else if recorder.readings.contains(.coordinates) {
+                        WaitingLabel(text: "Waiting for your position…")
+                            .readoutCard()
                             .transition(.blurReplace)
                     }
 
@@ -70,7 +81,7 @@ struct LiveRecordingView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .motion(.readoutSmooth, value: recorder.route.isEmpty)
+            .motion(.readoutSmooth, value: recorder.journey.isEmpty)
             // Nothing left to watch once the recording has been saved, and the summary below
             // would start counting from zero.
             .onChange(of: recorder.isRecording) { _, isRecording in
@@ -110,7 +121,7 @@ struct LiveRecordingView: View {
 
             Text(limitNote)
                 .font(.caption)
-                .foregroundStyle(recorder.limitFraction >= 0.8 ? .orange : .secondary)
+                .foregroundStyle(recorder.limitFraction >= 0.8 ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                 .multilineTextAlignment(.center)
         }
         .readoutCard(padding: 20, alignment: .center)
@@ -121,7 +132,7 @@ struct LiveRecordingView: View {
     private var limitNote: String {
         recorder.limitFraction >= 0.8
             ? "Nearing this recording's limit — it will stop and save itself."
-            : "Stops by itself at this recording's limit: \(recorder.limit.title.lowercased())."
+            : recorder.limit.runningNote
     }
 
     /// What happens if the phone goes in a pocket — which is exactly what somebody logging a
