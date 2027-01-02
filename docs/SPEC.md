@@ -1,6 +1,6 @@
 # Readout — Specification
 
-**Status:** Draft 6 (living document), reconciled against v0.7.0 · **Target:** v1.0 · **Last updated:** 2027-01-02
+**Status:** Draft 6 (living document), reconciled against v0.7.1 · **Target:** v1.0 · **Last updated:** 2027-01-02
 
 Source of truth for what Readout is and is not. Derived from *Readout — App Spec (Draft 1)*
 (Claude Doc, 2026-10-18). This file supersedes that doc; changes land here first.
@@ -416,6 +416,7 @@ Built with Xcode 27 / Swift 6.4 against the iOS 27 SDK; deployment target iOS 26
 | **v0.6.1 — A layered icon, and an IPA** | The app icon rebuilt as four Liquid Glass groups (P-4, Q-10), and an unsigned IPA on the GitHub release so installing no longer needs Xcode. No other change to the app | Shipped — built and tested in the Simulator; **not yet verified on physical hardware** |
 | **v0.6.2 — What a real iPhone found** | The crash on allowing Motion & Fitness, the first thing hardware showed (R-54, R-70), and the same fault in the Sound meter (R-34); then a review of the whole app for what the Simulator cannot show: a full disk losing a recording (R-40), readings that only report changes recording nothing (R-38), the camera restarting unasked (R-58, R-64), missing values taken for zero (R-45), the magnetometer's own bias, and late samples dropped at 50 Hz (R-39). CI now checks the sensor callbacks for a device (R-71) | Shipped — built and tested in the Simulator; **the fixes have not yet been confirmed on physical hardware** |
 | **v0.7.0 — Journeys** | Journeys on the map with their sensor data (R-90), air temperature worked out from a climb (R-88), and five more readings (R-89); then a review of every screen: card labels that can be read (R-52), charts that share a time axis and do not zoom past what they know (R-25, R-43), journey totals from every row, and VoiceOver along a route | Shipped — built and tested in the Simulator; **not yet verified on physical hardware** |
+| **v0.7.1 — Map fixes** | A route's start, end and marker drawn when satellite is turned on over the plot (R-90); questions asked in the middle of the screen with every answer showing (R-42, R-81) | Shipped — built and tested in the Simulator; **not yet verified on physical hardware** |
 | **v1.0 — Verified on hardware** | What is left is what a build machine cannot do: on-device verification of every reading, the audio-interruption and 50 Hz checks, and the sound and light baselines measured against a reference meter. The checklist is [`docs/RELEASE.md`](RELEASE.md) §3. There is no plan to publish on the App Store, so nothing here waits on a submission | Planned |
 
 ---

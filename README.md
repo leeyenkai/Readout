@@ -105,10 +105,10 @@ xcodebuild -project Readout.xcodeproj -scheme Readout \
 
 ## Status
 
-**v0.7.0.** Everything above is built and tested in the Simulator, and CI builds and tests
+**v0.7.1.** Everything above is built and tested in the Simulator, and CI builds and tests
 every push. Its first run on a physical iPhone crashed; v0.6.2 fixed that and what a full review
-for the same kind of fault turned up. Neither that fix nor the journeys and air temperature new in
-v0.7.0 have been confirmed on an iPhone yet; the checklist that gates 1.0 is in
+for the same kind of fault turned up. Neither that fix nor the journeys and air temperature that
+came in v0.7.0 have been confirmed on an iPhone yet; the checklist that gates 1.0 is in
 [`docs/RELEASE.md`](docs/RELEASE.md) §3. There is no plan to put it on the App Store; it is made
 to be shared, as an `.ipa` or as source.
 

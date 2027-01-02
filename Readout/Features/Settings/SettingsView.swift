@@ -33,11 +33,7 @@ struct SettingsView: View {
                 CalibrationSheet(target: target)
             }
             .appleMapsConsent(isPresented: $isConfirmingMaps)
-            .confirmationDialog(
-                "Clear both calibrations?",
-                isPresented: $isConfirmingClearCalibration,
-                titleVisibility: .visible
-            ) {
+            .alert("Clear both calibrations?", isPresented: $isConfirmingClearCalibration) {
                 Button("Clear calibration", role: .destructive) {
                     withReadoutAnimation { settings.resetCalibration() }
                 }

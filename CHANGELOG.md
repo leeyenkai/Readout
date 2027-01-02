@@ -8,6 +8,25 @@ requirement IDs in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## [Unreleased]
 
+## [0.7.1] — 2027-01-02
+
+**Two faults found in v0.7.0 while taking its screenshots**, and two more like them. Tested in the
+Simulator; still not run on an iPhone ([`docs/RELEASE.md`](docs/RELEASE.md) §3).
+
+### Changed
+
+- Satellite pictures are flat when tilted. The ordinary Apple map still has its hills (R-90).
+
+### Fixed
+
+- Going from the plot straight to satellite drew the route without its start, its end or the
+  marker for the chosen place until something else was touched (R-90).
+- The question about turning on Apple Maps was a bubble pointing at nothing, with no button for
+  saying no. It is now in the middle of the screen with both answers showing, and so are the ones
+  about deleting a recording and clearing calibration, which had the same fault (R-42, R-81).
+- "Done" and the map button were blue on dark green over Apple's dark map. They are white there,
+  as they already were over satellite pictures (R-52).
+
 ## [0.7.0] — 2027-01-02
 
 **Journeys on the map, air temperature from a climb, and five more readings**, then a review of
@@ -680,7 +699,8 @@ not in this release.
   in the Simulator, where every value comes from the synthetic source and the permission gate
   is skipped.
 
-[Unreleased]: https://github.com/leeyenkai/Readout/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/leeyenkai/Readout/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/leeyenkai/Readout/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/leeyenkai/Readout/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/leeyenkai/Readout/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/leeyenkai/Readout/compare/v0.6.0...v0.6.1

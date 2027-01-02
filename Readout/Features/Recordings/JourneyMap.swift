@@ -75,8 +75,10 @@ struct JourneyMap: View {
                     Annotation("", coordinate: selected.coordinate) { Dot(colour: accent) }
                 }
             }
+            // Flat, unlike the map: one that starts out as satellite with its hills standing up
+            // leaves out the start, the end and the marker until something else changes.
             .mapStyle(style == .satellite
-                ? .hybrid(elevation: .realistic)
+                ? .hybrid(elevation: .flat)
                 : .standard(elevation: .realistic))
             .safeAreaPadding(.bottom, bottomInset)
             // Framed again once the card's height is known, or the route starts out behind it.

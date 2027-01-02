@@ -91,11 +91,7 @@ struct RecordingSessionView: View {
             Button("Rename") { recorder.rename(session, to: newName) }
                 .disabled(!RecordingService.isValidName(newName))
         }
-        .confirmationDialog(
-            "Delete this recording?",
-            isPresented: $isConfirmingDelete,
-            titleVisibility: .visible
-        ) {
+        .alert("Delete this recording?", isPresented: $isConfirmingDelete) {
             Button("Delete", role: .destructive) {
                 onDelete()
             }

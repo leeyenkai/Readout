@@ -107,10 +107,9 @@ struct RecordingsView: View {
             .sheet(isPresented: $isShowingRecording) {
                 LiveRecordingView()
             }
-            .confirmationDialog(
+            .alert(
                 "Delete this recording?",
                 isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
-                titleVisibility: .visible,
                 presenting: pendingDeletion
             ) { session in
                 Button("Delete", role: .destructive) {

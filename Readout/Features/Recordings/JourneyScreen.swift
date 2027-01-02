@@ -7,6 +7,7 @@ struct JourneyScreen: View {
     let focus: JourneyFocus
 
     @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @State private var style = JourneyMap.Style.standard
     @State private var isConfirmingMaps = false
@@ -14,8 +15,10 @@ struct JourneyScreen: View {
 
     private var metric: ReadingID? { focus.metric(in: journey) }
     private var isOnSatellite: Bool { settings.usesAppleMaps && style == .satellite }
-    /// A light theme's accent is a dark colour, and no easier to see on the pictures.
-    private var barTint: Color { isOnSatellite ? .white : settings.theme.accent }
+    /// An accent is lost on the pictures, and on the greens of Apple's own dark map.
+    private var barTint: Color {
+        isOnSatellite || (settings.usesAppleMaps && scheme == .dark) ? .white : settings.theme.accent
+    }
 
     var body: some View {
         NavigationStack {
